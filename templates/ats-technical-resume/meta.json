@@ -1,0 +1,11 @@
+{
+  "slug": "ats-technical-resume",
+  "name": "ATS Friendly Technical Resume",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/ats-friendly-technical-resume/yrhtcnjyzgsf",
+  "mainFile": "resume.tex",
+  "documentClass": "article",
+  "previewImage": "https://writelatex.s3.amazonaws.com/published_ver/36859.jpeg?X-Amz-Expires=14400&X-Amz-Date=20261127T005501Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAWJBOALPNFPV7PVH5%2F20261127%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=40f29f25f4b8d0fde7526176bca753be636e396ef7db42f9ad07bd84832fe0f4",
+  "category": "Data Engineer",
+  "atsFriendly": true,
+  "description": "High-readability ATS-optimized layout for data, cloud, and backend engineers."
+}

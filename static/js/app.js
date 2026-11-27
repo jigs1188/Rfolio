@@ -1,0 +1,593 @@
+/** Main app orchestrator: Landing page, Folio Workspace, Google/Local Context Auth, Model Switcher & Boot. */
+
+import {
+  $,
+  api,
+  DEFAULT_BASE_URLS,
+  DEFAULT_MODELS,
+  PROVIDER_LABELS,
+  RECOMMENDED_NVIDIA_MODELS,
+  state,
+  toast,
+} from "./api.js";
+import {
+  initCopilot,
+  loadProjectConversations,
+  syncContextToAccount,
+  updateContextSummary,
+} from "./copilot.js";
+import {
+  applyCompileResult,
+  compileNow,
+  initEditor,
+  jumpToLine,
+  redoEditor,
+  selectFile,
+  setEditorViewMode,
+  setSaveState,
+  undoEditor,
+} from "./editor.js";
+import { initPdfControls, renderPdfFromUrl } from "./pdfViewer.js";
+import {
+  initTemplatesGallery,
+  renderCuratedTemplates,
+  renderLandingTemplateCards,
+} from "./templatesGallery.js";
+
+function showTopView(viewName) {
+  const isLanding = viewName === "landing";
+  $("view-landing").style.display = isLanding ? "block" : "none";
+  $("view-workspace").style.display = isLanding ? "none" : "flex";
+  localStorage.setItem("rfolio_last_view", viewName);
+  if (!isLanding && state.project?.hasPdf) {
+    renderPdfFromUrl(`/api/projects/${state.project.id}/pdf?t=${Date.now()}`);
+  }
+}
+
+function switchWorkspacePanel(panelName) {
+  document.querySelectorAll(".sb-item[data-panel]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.panel === panelName);
+  });
+  document.querySelectorAll(".center-panel").forEach((p) => {
+    p.classList.toggle("active", p.id === `panel-${panelName}`);
+  });
+  if (panelName === "templates") {
+    renderCuratedTemplates(selectAndOpenProject);
+  } else if (panelName === "resumes") {
+    renderMyResumes();
+  }
+}
+
+function renderProjectSelect() {
+  const sel = $("projectSelect");
+  sel.innerHTML = "";
+  for (const p of state.projects) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    if (state.project && state.project.id === p.id) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+function renderMyResumes() {
+  const grid = $("myResumesGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  for (const p of state.projects) {
+    const card = document.createElement("div");
+    card.className = "resume-item-card";
+    card.innerHTML = `
+      <strong style="font-family:var(--serif); font-size:20px; font-weight:400;">${p.name}</strong>
+      <span class="muted-sm">Updated ${new Date((p.updatedAt || Date.now() / 1000) * 1000).toLocaleString()}</span>
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <button class="btn-ink btn-xs" data-act="open" type="button">Open</button>
+        <a class="btn-outline btn-xs" href="/api/projects/${p.id}/pdf" target="_blank">PDF</a>
+        <a class="btn-outline btn-xs" href="/api/projects/${p.id}/export" download>ZIP</a>
+        <button class="btn-outline btn-xs" data-act="del" type="button" style="margin-left:auto;">Delete</button>
+      </div>
+    `;
+    card.querySelector('[data-act="open"]').addEventListener("click", () => selectAndOpenProject(p.id));
+    card.querySelector('[data-act="del"]').addEventListener("click", async () => {
+      if (!confirm(`Delete "${p.name}"?`)) return;
+      await api(`/api/projects/${p.id}`, { method: "DELETE" });
+      await refreshProjects();
+      renderMyResumes();
+      if (state.project?.id === p.id && state.projects.length) {
+        await loadProject(state.projects[0].id);
+      }
+      toast("Deleted resume", "ok");
+    });
+    grid.appendChild(card);
+  }
+}
+
+async function refreshProjects() {
+  const pdata = await api("/api/projects");
+  state.projects = pdata.projects || [];
+  renderProjectSelect();
+}
+
+async function selectAndOpenProject(pid, preCompileRes = null) {
+  showTopView("workspace");
+  switchWorkspacePanel("editor");
+  await loadProject(pid, preCompileRes);
+}
+
+async function loadProject(pid, preCompileRes = null) {
+  await refreshProjects();
+  const data = await api(`/api/projects/${pid}`);
+  state.project = data.project;
+  const files = Object.keys(state.project.files);
+  const main = files.includes(state.project.mainFile) ? state.project.mainFile : files[0];
+  state.openTabs = main ? [main] : [];
+  $("btnExportPdf").href = `/api/projects/${pid}/pdf`;
+  $("btnExportZip").href = `/api/projects/${pid}/export`;
+  renderProjectSelect();
+  if (main) selectFile(main);
+  setSaveState(true);
+  loadProjectConversations();
+
+  if (preCompileRes) {
+    applyCompileResult(preCompileRes);
+  } else if (state.project.hasPdf) {
+    renderPdfFromUrl(`/api/projects/${pid}/pdf?t=${Date.now()}`);
+    $("compileStatusBadge").textContent = "Last compiled just now · 0 errors";
+  } else {
+    renderPdfFromUrl("");
+    compileNow();
+  }
+}
+
+function getModelChoicesFor(provider) {
+  const cached = state.fetchedModels[provider] || [];
+  if (cached.length) return cached;
+  if (provider === "nvidia") return RECOMMENDED_NVIDIA_MODELS;
+  if (provider === "gemini") return ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"];
+  if (provider === "openai") return ["gpt-4o", "gpt-4.1", "gpt-4o-mini", "o3-mini"];
+  if (provider === "anthropic") return ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"];
+  return [DEFAULT_MODELS[provider] || "llama3.1"];
+}
+
+function populateSettingsModelSelect(provider, selectedModel) {
+  const sel = $("cfgModelSelect");
+  const customInput = $("cfgModelCustom");
+  const choices = getModelChoicesFor(provider);
+  sel.innerHTML = "";
+
+  for (const m of choices) {
+    const opt = document.createElement("option");
+    opt.value = m;
+    const isBest = provider === "nvidia" && (m === "poolside/laguna-xs-2.1" || m === "nvidia/nemotron-3.5-bolt-e4b");
+    opt.textContent = isBest ? `${m} (Fast & Verified)` : m;
+    sel.appendChild(opt);
+  }
+  const customOpt = document.createElement("option");
+  customOpt.value = "__custom";
+  customOpt.textContent = "Custom model ID...";
+  sel.appendChild(customOpt);
+
+  if (choices.includes(selectedModel)) {
+    sel.value = selectedModel;
+    customInput.style.display = "none";
+  } else if (selectedModel) {
+    sel.value = "__custom";
+    customInput.value = selectedModel;
+    customInput.style.display = "block";
+  } else {
+    sel.value = choices[0] || "__custom";
+    customInput.style.display = sel.value === "__custom" ? "block" : "none";
+  }
+}
+
+function renderModelPopover() {
+  const list = $("popoverModelList");
+  list.innerHTML = "";
+  const choices = getModelChoicesFor(state.llm.provider);
+  for (const m of choices) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `popover-item ${m === state.llm.model ? "active" : ""}`;
+    const isBest = state.llm.provider === "nvidia" && m === "poolside/laguna-xs-2.1";
+    btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m}</span>${isBest ? '<span class="badge-ats">Best</span>' : ""}`;
+    btn.addEventListener("click", () => {
+      state.llm.model = m;
+      localStorage.setItem("resume_studio_llm", JSON.stringify(state.llm));
+      syncLlmUi();
+      $("modelPopover").classList.remove("open");
+      toast(`Switched model to ${m}`, "ok");
+    });
+    list.appendChild(btn);
+  }
+}
+
+async function fetchModelsFor(provider, apiKey = "", baseUrl = "") {
+  const res = await api("/api/ai/models", {
+    method: "POST",
+    body: JSON.stringify({ provider, apiKey, baseUrl }),
+  });
+  state.fetchedModels[provider] = res.models || [];
+  return state.fetchedModels[provider];
+}
+
+function syncLlmUi() {
+  $("cfgProvider").value = state.llm.provider;
+  $("cfgApiKey").value = state.llm.apiKey || "";
+  $("cfgBaseUrl").value = state.llm.baseUrl || DEFAULT_BASE_URLS[state.llm.provider] || "";
+  $("cfgAutoFallback").checked = state.llm.autoFallback !== false;
+  $("cfgBaseUrlRow").style.display = ["nvidia", "custom", "ollama", "openai", "anthropic"].includes(state.llm.provider)
+    ? "block"
+    : "none";
+  populateSettingsModelSelect(state.llm.provider, state.llm.model);
+
+  const label = PROVIDER_LABELS[state.llm.provider] || state.llm.provider;
+  const shortModel = (state.llm.model || "").split("/").pop();
+  $("activeModelLabel").textContent = `${label} · ${shortModel}`;
+}
+
+function syncUserUi() {
+  const u = state.user;
+  if (u) {
+    const initials = (u.name || "U")
+      .split(" ")
+      .map((s) => s[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+    $("userAvatar").innerHTML = u.picture ? `<img src="${u.picture}" alt="${u.name}">` : initials;
+    $("userNameLabel").textContent = u.name;
+    $("userSubLabel").textContent = u.provider === "google" ? `Google · ${u.email}` : u.email || "Local profile · Synced";
+    $("wsNameLabel").textContent = `${u.name.split(" ")[0]}'s workspace`;
+    $("syncCardTitle").textContent = "Your context is synced.";
+    $("syncCardDesc").textContent = "Resume, JD, and settings save automatically.";
+    $("btnSidebarAuth").textContent = "Manage sync";
+    $("btnLandAuth").textContent = `${u.name.split(" ")[0]} · Open Studio`;
+    $("btnAuthLogout").style.display = "inline-flex";
+
+    // Restore saved account context if current fields are empty
+    const ctx = u.context || {};
+    if (ctx.profileText && !$("profileInput").value.trim()) $("profileInput").value = ctx.profileText;
+    if (ctx.jdText && !$("jdInput").value.trim()) $("jdInput").value = ctx.jdText;
+    if (ctx.uploadedResumeName && !state.uploadedResume && ctx.profileText) {
+      state.uploadedResume = { filename: ctx.uploadedResumeName, charCount: ctx.profileText.length };
+      $("btnAskResume").style.display = "inline-flex";
+    }
+    updateContextSummary();
+  } else {
+    $("userAvatar").textContent = "RF";
+    $("userNameLabel").textContent = "Guest Workspace";
+    $("userSubLabel").textContent = "Local session · Click to sign in";
+    $("wsNameLabel").textContent = "Personal workspace";
+    $("syncCardTitle").textContent = "Save your context across sessions.";
+    $("syncCardDesc").textContent = "Keep your uploaded resume, JD, and edits backed up with Google login.";
+    $("btnSidebarAuth").textContent = "Sign in with Google";
+    $("btnLandAuth").textContent = "Sign in with Google";
+    $("btnAuthLogout").style.display = "none";
+  }
+}
+
+function initGoogleSignInButton() {
+  const wrap = $("gSignInContainer");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  if (!state.googleClientId) return;
+
+  $("inputGoogleClientId").value = state.googleClientId;
+  const renderBtn = () => {
+    if (!window.google?.accounts?.id) return;
+    window.google.accounts.id.initialize({
+      client_id: state.googleClientId,
+      callback: async (response) => {
+        try {
+          const res = await api("/api/auth/google", {
+            method: "POST",
+            body: JSON.stringify({ credential: response.credential }),
+          });
+          state.user = res.user;
+          syncUserUi();
+          $("authModal").classList.remove("open");
+          toast(`Signed in as ${state.user.name}`, "ok");
+        } catch (err) {
+          toast(err.message, "err");
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(wrap, { theme: "outline", size: "large", width: 320 });
+  };
+
+  if (window.google?.accounts?.id) {
+    renderBtn();
+  } else {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = renderBtn;
+    document.head.appendChild(s);
+  }
+}
+
+function bindEvents() {
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => $(btn.dataset.close).classList.remove("open"));
+  });
+
+  // Landing page CTAs
+  const enterStudio = () => showTopView("workspace");
+  $("btnLandStart").addEventListener("click", enterStudio);
+  $("btnHeroStart").addEventListener("click", enterStudio);
+  $("btnHeroFloatApply").addEventListener("click", enterStudio);
+  $("btnDarkTry").addEventListener("click", enterStudio);
+  $("btnSyncLocal").addEventListener("click", enterStudio);
+  $("btnFooterStart").addEventListener("click", enterStudio);
+  $("btnHeroTemplates").addEventListener("click", () => {
+    document.getElementById("templates-showcase").scrollIntoView({ behavior: "smooth" });
+  });
+  $("btnLandAllTemplates").addEventListener("click", () => {
+    showTopView("workspace");
+    switchWorkspacePanel("templates");
+  });
+  $("btnBackLanding").addEventListener("click", () => showTopView("landing"));
+
+  // Auth triggers
+  const openAuth = () => {
+    initGoogleSignInButton();
+    $("authModal").classList.add("open");
+  };
+  $("btnLandAuth").addEventListener("click", () => (state.user ? enterStudio() : openAuth()));
+  $("btnSyncGoogle").addEventListener("click", openAuth);
+  $("btnSidebarAuth").addEventListener("click", openAuth);
+  $("btnUserMenu").addEventListener("click", openAuth);
+  $("btnWorkspacePill").addEventListener("click", () => switchWorkspacePanel("resumes"));
+
+  $("btnSaveGoogleClientId").addEventListener("click", async () => {
+    const cid = $("inputGoogleClientId").value.trim();
+    const res = await api("/api/auth/config", { method: "POST", body: JSON.stringify({ googleClientId: cid }) });
+    state.googleClientId = res.googleClientId || "";
+    initGoogleSignInButton();
+    toast(cid ? "Google OAuth Client ID enabled" : "Cleared Google Client ID", "ok");
+  });
+
+  $("btnAuthLocalSave").addEventListener("click", async () => {
+    const name = $("authLocalName").value.trim();
+    const email = $("authLocalEmail").value.trim();
+    if (!name && !email) {
+      toast("Enter your name or email", "err");
+      return;
+    }
+    try {
+      const res = await api("/api/auth/local", { method: "POST", body: JSON.stringify({ name, email }) });
+      state.user = res.user;
+      await syncContextToAccount();
+      syncUserUi();
+      $("authModal").classList.remove("open");
+      toast(`Context synced for ${state.user.name}`, "ok");
+    } catch (err) {
+      toast(err.message, "err");
+    }
+  });
+
+  $("btnAuthLogout").addEventListener("click", async () => {
+    await api("/api/auth/logout", { method: "POST", body: JSON.stringify({}) });
+    state.user = null;
+    syncUserUi();
+    $("authModal").classList.remove("open");
+    toast("Signed out");
+  });
+
+  // Left sidebar panel navigation
+  document.querySelectorAll(".sb-item[data-panel]").forEach((btn) => {
+    btn.addEventListener("click", () => switchWorkspacePanel(btn.dataset.panel));
+  });
+  $("navAiStudio").addEventListener("click", () => {
+    switchWorkspacePanel("editor");
+    $("aiInstruction").focus();
+  });
+  $("navLatexFiles").addEventListener("click", () => {
+    switchWorkspacePanel("editor");
+    setEditorViewMode("split");
+  });
+  $("btnNewResumeFromTemplates").addEventListener("click", () => switchWorkspacePanel("templates"));
+
+  // Project select & rename & undo/redo
+  $("projectSelect").addEventListener("change", (e) => loadProject(e.target.value));
+  $("btnRenameProject").addEventListener("click", async () => {
+    if (!state.project) return;
+    const name = prompt("Rename resume:", state.project.name);
+    if (!name || !name.trim()) return;
+    const res = await api(`/api/projects/${state.project.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    state.project = res.project;
+    await refreshProjects();
+    toast("Renamed resume", "ok");
+  });
+  $("btnUndo").addEventListener("click", undoEditor);
+  $("btnRedo").addEventListener("click", redoEditor);
+
+  // History modal
+  $("navHistory").addEventListener("click", async () => {
+    if (!state.project) return;
+    const data = await api(`/api/projects/${state.project.id}`);
+    const list = $("historyList");
+    list.innerHTML = "";
+    for (const h of data.project.history || []) {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;";
+      row.innerHTML = `<div><strong>${h.reason}</strong><div class="muted-sm">${new Date(h.timestamp * 1000).toLocaleString()}</div></div><button class="btn-outline btn-xs" type="button">Restore</button>`;
+      row.querySelector("button").addEventListener("click", async () => {
+        const res = await api(`/api/projects/${state.project.id}/revert`, {
+          method: "POST",
+          body: JSON.stringify({ snapshotId: h.id }),
+        });
+        state.project = res.project;
+        selectFile(state.activeFile);
+        if (res.compile) applyCompileResult(res.compile);
+        $("historyModal").classList.remove("open");
+        toast("Snapshot restored", "ok");
+      });
+      list.appendChild(row);
+    }
+    $("historyModal").classList.add("open");
+  });
+
+  // Model selector popover & Settings
+  const openSettings = async () => {
+    syncLlmUi();
+    $("cfgTestStatus").textContent = "";
+    $("settingsModal").classList.add("open");
+    if (!state.fetchedModels[state.llm.provider]) {
+      try {
+        await fetchModelsFor(state.llm.provider, state.llm.apiKey, state.llm.baseUrl);
+        populateSettingsModelSelect(state.llm.provider, state.llm.model);
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+  $("navSettings").addEventListener("click", openSettings);
+  $("btnPopoverSettings").addEventListener("click", () => {
+    $("modelPopover").classList.remove("open");
+    openSettings();
+  });
+
+  const togglePopover = async (e) => {
+    e.stopPropagation();
+    const pop = $("modelPopover");
+    const opening = !pop.classList.contains("open");
+    pop.classList.toggle("open", opening);
+    if (opening) {
+      renderModelPopover();
+      if (!state.fetchedModels[state.llm.provider]) {
+        try {
+          await fetchModelsFor(state.llm.provider, state.llm.apiKey, state.llm.baseUrl);
+          renderModelPopover();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  };
+  $("btnModelSelector").addEventListener("click", togglePopover);
+  $("btnCpOnline").addEventListener("click", togglePopover);
+  document.addEventListener("click", (e) => {
+    const pop = $("modelPopover");
+    if (pop.classList.contains("open") && !pop.contains(e.target) && e.target !== $("btnModelSelector")) {
+      pop.classList.remove("open");
+    }
+  });
+  $("btnPopoverFetch").addEventListener("click", async (e) => {
+    e.stopPropagation();
+    try {
+      const list = await fetchModelsFor(state.llm.provider, state.llm.apiKey, state.llm.baseUrl);
+      renderModelPopover();
+      toast(`Fetched ${list.length} models`, "ok");
+    } catch (err) {
+      toast(err.message, "err");
+    }
+  });
+
+  $("cfgProvider").addEventListener("change", (e) => {
+    const p = e.target.value;
+    $("cfgBaseUrl").value = DEFAULT_BASE_URLS[p] ?? "";
+    $("cfgBaseUrlRow").style.display = ["nvidia", "custom", "ollama", "openai", "anthropic"].includes(p) ? "block" : "none";
+    $("cfgTestStatus").textContent = "";
+    populateSettingsModelSelect(p, DEFAULT_MODELS[p] || "");
+  });
+  $("cfgModelSelect").addEventListener("change", (e) => {
+    $("cfgModelCustom").style.display = e.target.value === "__custom" ? "block" : "none";
+  });
+  const getSelectedSettingsModel = () =>
+    $("cfgModelSelect").value === "__custom" ? $("cfgModelCustom").value.trim() : $("cfgModelSelect").value;
+
+  $("btnFetchModels").addEventListener("click", async () => {
+    const status = $("cfgTestStatus");
+    const p = $("cfgProvider").value;
+    status.textContent = "Fetching live models...";
+    try {
+      const models = await fetchModelsFor(p, $("cfgApiKey").value.trim(), $("cfgBaseUrl").value.trim());
+      populateSettingsModelSelect(p, getSelectedSettingsModel() || models[0]);
+      status.style.color = "var(--sage)";
+      status.textContent = `Fetched ${models.length} models.`;
+    } catch (err) {
+      status.style.color = "var(--terra)";
+      status.textContent = `Error: ${err.message}`;
+    }
+  });
+
+  $("btnTestConn").addEventListener("click", async () => {
+    const status = $("cfgTestStatus");
+    status.textContent = "Testing connection...";
+    try {
+      const res = await api("/api/ai/test", {
+        method: "POST",
+        body: JSON.stringify({
+          provider: $("cfgProvider").value,
+          model: getSelectedSettingsModel() || DEFAULT_MODELS[$("cfgProvider").value],
+          apiKey: $("cfgApiKey").value.trim(),
+          baseUrl: $("cfgBaseUrl").value.trim(),
+        }),
+      });
+      status.style.color = "var(--sage)";
+      status.textContent = `Connected: ${res.sampleReply}`;
+    } catch (err) {
+      status.style.color = "var(--terra)";
+      status.textContent = `Failed: ${err.message}`;
+    }
+  });
+
+  $("btnSaveSettings").addEventListener("click", () => {
+    const p = $("cfgProvider").value;
+    state.llm = {
+      provider: p,
+      model: getSelectedSettingsModel() || DEFAULT_MODELS[p],
+      apiKey: $("cfgApiKey").value.trim(),
+      baseUrl: $("cfgBaseUrl").value.trim() || DEFAULT_BASE_URLS[p] || "",
+      autoFallback: $("cfgAutoFallback").checked,
+    };
+    localStorage.setItem("resume_studio_llm", JSON.stringify(state.llm));
+    syncLlmUi();
+    $("settingsModal").classList.remove("open");
+    toast(`Active model: ${state.llm.model}`, "ok");
+  });
+}
+
+async function boot() {
+  initEditor();
+  initPdfControls({ onSyncTexJump: jumpToLine });
+  initCopilot();
+  initTemplatesGallery(selectAndOpenProject);
+  bindEvents();
+
+  const [health, tdata, pdata, auth] = await Promise.all([
+    api("/api/health"),
+    api("/api/templates"),
+    api("/api/projects"),
+    api("/api/auth/me"),
+  ]);
+  state.envKeys = health.envKeys || {};
+  state.user = auth.user || null;
+  state.googleClientId = auth.googleClientId || "";
+  syncLlmUi();
+  syncUserUi();
+
+  state.templates = tdata.templates || [];
+  renderLandingTemplateCards(selectAndOpenProject);
+  state.projects = pdata.projects || [];
+
+  if (state.projects.length) {
+    await loadProject(state.projects[0].id);
+  } else if (state.templates.length) {
+    const created = await api("/api/projects", {
+      method: "POST",
+      body: JSON.stringify({ templateSlug: state.templates[0].slug, name: state.templates[0].name }),
+    });
+    await loadProject(created.project.id);
+  }
+
+  // Respect last view or show Landing page on first visit
+  const lastView = localStorage.getItem("rfolio_last_view") || "landing";
+  showTopView(lastView);
+}
+
+boot().catch((err) => toast("Startup error: " + err.message, "err"));

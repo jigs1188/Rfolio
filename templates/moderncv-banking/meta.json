@@ -1,0 +1,11 @@
+{
+  "slug": "moderncv-banking",
+  "name": "ModernCV Banking (Clean Executive)",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/modern-cv-and-cover-letter-2015-version/qrmhpkcjwfgg",
+  "mainFile": "main.tex",
+  "documentClass": "moderncv",
+  "previewImage": "",
+  "category": "Minimal Professional",
+  "atsFriendly": true,
+  "description": "Minimalist centered-header banking & consulting resume built on moderncv."
+}

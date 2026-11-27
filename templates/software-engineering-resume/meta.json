@@ -1,0 +1,11 @@
+{
+  "slug": "software-engineering-resume",
+  "name": "Software Engineering Resume (Leslie Cheng)",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/software-engineering-resume/mcvwcrmddsyw",
+  "mainFile": "main.tex",
+  "previewImage": "https://writelatex.s3.amazonaws.com/published_ver/13646.jpeg?X-Amz-Expires=14400&X-Amz-Date=20261127T005056Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAWJBOALPNFPV7PVH5%2F20261127%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=78ed198115ebee5a074bf420272401f2bc3926397fa85de8d3e5315b651de5fa",
+  "documentClass": "article",
+  "category": "Software Engineer",
+  "atsFriendly": true,
+  "description": "Dense, structured single-page engineering resume by Leslie Cheng."
+}

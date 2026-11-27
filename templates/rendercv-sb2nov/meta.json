@@ -1,0 +1,11 @@
+{
+  "slug": "rendercv-sb2nov",
+  "name": "RenderCV sb2nov Theme",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/rendercv-sb2nov-theme/gdspgtsnfncm",
+  "mainFile": "main.tex",
+  "documentClass": "article",
+  "previewImage": "https://writelatex.s3.amazonaws.com/published_ver/38462.jpeg?X-Amz-Expires=14400&X-Amz-Date=20261127T005458Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAWJBOALPNFPV7PVH5%2F20261127%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=a8a8c28ad0c6d80cc024b6a1bb1795321398d9a0c8d7c406b187d0deda35c6d9",
+  "category": "Data Engineer",
+  "atsFriendly": true,
+  "description": "Crisp RenderCV sb2nov layout tailored for technical, data, and ML roles."
+}

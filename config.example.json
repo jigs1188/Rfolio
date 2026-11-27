@@ -1,0 +1,9 @@
+{
+  "nvidiaKeys": [
+    "nvapi-YOUR_KEY_1",
+    "nvapi-YOUR_KEY_2"
+  ],
+  "defaultProvider": "nvidia",
+  "defaultModel": "poolside/laguna-xs-2.1",
+  "googleClientId": ""
+}

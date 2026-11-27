@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rfolio — AI LaTeX Resume Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- =========================================================
+       VIEW A: EDITORIAL LANDING PAGE (NO MONETIZATION)
+       ========================================================= -->
+  <div id="view-landing" class="landing-shell">
+    <header class="land-nav">
+      <div class="land-nav-inner">
+        <a href="#top" class="brand-link" id="landBrandBtn">
+          <span class="brand-sq">R</span>
+          <span class="brand-wordmark">rfolio</span>
+        </a>
+        <nav class="land-links">
+          <a href="#features">Features</a>
+          <a href="#templates-showcase">Templates</a>
+          <a href="#save-sync">Save &amp; Sync</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="land-actions">
+          <button id="btnLandAuth" class="btn-outline" type="button">Sign in with Google</button>
+          <button id="btnLandStart" class="btn-terracotta" type="button">Open Studio →</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- HERO -->
+      <section class="hero-sec">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow">AI-POWERED LATEX RESUME STUDIO</span>
+            <h1 class="hero-title">Big ambitions.<br /><em>Better resumes.</em></h1>
+            <p class="hero-sub">Upload your existing PDF or DOCX resume, choose an ATS-ready LaTeX template, and refine every bullet live with AI—completely free, with Google sign-in to save your context.</p>
+            <div class="hero-ctas">
+              <button id="btnHeroStart" class="btn-terracotta btn-lg" type="button">Start editing free →</button>
+              <button id="btnHeroTemplates" class="btn-outline btn-lg" type="button">Explore templates ↓</button>
+            </div>
+            <p class="hero-note">Real Tectonic LaTeX compilation · SyncTeX double-click to edit · Export PDF &amp; Overleaf ZIP</p>
+          </div>
+
+          <div class="hero-visual">
+            <div class="hero-sage-frame">
+              <div class="hero-paper-mock">
+                <div class="mock-head">
+                  <strong>JIGNESH PARMAR</strong>
+                  <span>AI ENGINEER · FULL-STACK DEVELOPER</span>
+                </div>
+                <div class="mock-rule"></div>
+                <div class="mock-sec">PROFILE</div>
+                <p>Production systems engineer building end-to-end APIs, RAG pipelines, and deterministic document workflows.</p>
+                <div class="mock-sec">EXPERIENCE</div>
+                <p><strong>Software Engineer</strong> — The Realtors Concierge</p>
+                <ul>
+                  <li>Evaluated 122 cross-document rules across 54 C.A.R. specifications.</li>
+                  <li>Moved email delivery to crash-safe queued workers.</li>
+                </ul>
+                <div class="mock-sec">PROJECTS</div>
+                <p><strong>Logynx AutomationAI</strong> · Python, Flask, Pinecone, LangGraph</p>
+              </div>
+              <div class="hero-ai-float">
+                <span class="float-tag">✦ AI COPILOT</span>
+                <strong>Your story, better expressed</strong>
+                <p>Tailored bullets and ATS keywords applied directly into clean LaTeX.</p>
+                <button id="btnHeroFloatApply" class="btn-sage btn-xs" type="button">Try in workspace →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PILLARS STRIP -->
+      <section class="pillars-strip">
+        <div class="pillars-inner">
+          <div class="pillar-lead">Built for clarity, not clutter.</div>
+          <div class="pillar-item">
+            <span class="pillar-num">01</span>
+            <div><strong>Upload &amp; parse</strong><span>Drop PDF, DOCX, or TXT and answer smart Q&amp;A.</span></div>
+          </div>
+          <div class="pillar-item">
+            <span class="pillar-num">02</span>
+            <div><strong>Live LaTeX &amp; SyncTeX</strong><span>Double-click any PDF line to jump straight to code.</span></div>
+          </div>
+          <div class="pillar-item">
+            <span class="pillar-num">03</span>
+            <div><strong>Save your context</strong><span>Sign in with Google or local profile to save changes.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 FEATURE CARDS -->
+      <section id="features" class="section-wrap">
+        <span class="eyebrow">EVERYTHING YOU NEED</span>
+        <div class="section-head-row">
+          <h2 class="serif-h2">Less formatting.<br />More moving forward.</h2>
+          <p class="section-side-note">Pick a verified Overleaf-compatible layout, connect NVIDIA NIM, Gemini, or ChatGPT, and iterate in seconds.</p>
+        </div>
+        <div class="three-cards">
+          <div class="tint-card sage">
+            <span class="card-num">01</span>
+            <h3>Write with confidence</h3>
+            <p>AI asks clarifying questions from your uploaded resume before rewriting.</p>
+            <div class="mini-card">“Increased API throughput by 3.2× using async workers and indexed queries.”</div>
+          </div>
+          <div class="tint-card blush">
+            <span class="card-num">02</span>
+            <h3>Look the part</h3>
+            <p>Switch cleanly between classic single-column ATS templates and modern CVs.</p>
+            <div class="mini-card">Jake’s Resume · RenderCV · FAANGPath · ModernCV · AltaCV</div>
+          </div>
+          <div class="tint-card lavender">
+            <span class="card-num">03</span>
+            <h3>Make it yours</h3>
+            <p>Full LaTeX source editor with live PDF preview and automatic error healing.</p>
+            <div class="mini-code">\resumeProjectHeading{\textbf{Logynx AI}}{2026}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DARK EDITORIAL SECTION -->
+      <section class="dark-band">
+        <div class="dark-inner">
+          <div>
+            <span class="eyebrow light">CONTEXTUAL AI COPILOT</span>
+            <h2 class="serif-h2 light">Not a different you.<br />A clearer story.</h2>
+            <p class="dark-sub">Your projects, metrics, and experience—sharpened for the exact role you are applying to without inventing fake claims.</p>
+            <ul class="dark-bullets">
+              <li>Grounded directly in your uploaded PDF/DOCX resume</li>
+              <li>Tailors skills &amp; bullets to any pasted job description</li>
+              <li>Supports NVIDIA NIM (free), Gemini, ChatGPT, Claude &amp; Ollama</li>
+            </ul>
+          </div>
+          <div class="dark-preview-card">
+            <span class="eyebrow">AI SUGGESTION</span>
+            <h3>A stronger way to say it.</h3>
+            <div class="before-box">
+              <span>BEFORE</span>
+              <p>Worked on email center and backend APIs in Python and PostgreSQL.</p>
+            </div>
+            <div class="after-box">
+              <span>AFTER WITH RFOLIO</span>
+              <p>Shipped a crash-safe Email Center with queued workers and a coordinator → manager review flow across 40+ templates.</p>
+            </div>
+            <button id="btnDarkTry" class="btn-sage" type="button">Open AI Resume Editor →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TEMPLATES SHOWCASE -->
+      <section id="templates-showcase" class="section-wrap">
+        <div class="section-head-row">
+          <div>
+            <span class="eyebrow">VERIFIED LATEX TEMPLATES</span>
+            <h2 class="serif-h2">A first impression.<br />Made unmistakably yours.</h2>
+          </div>
+          <button id="btnLandAllTemplates" class="btn-link" type="button">Browse all templates →</button>
+        </div>
+        <div id="landTemplateCards" class="three-cards"></div>
+      </section>
+
+      <!-- SAVE CONTEXT / GOOGLE LOGIN SECTION (NO MONETIZATION) -->
+      <section id="save-sync" class="sync-band">
+        <div class="sync-inner">
+          <span class="eyebrow">FREE &amp; OPEN WORKSPACE</span>
+          <h2 class="serif-h2">Free forever. Save your context anywhere.</h2>
+          <p class="sync-sub">No paywalls or subscriptions. Sign in with Google (or a local profile) to persist your uploaded resume, target job description, and changes across sessions.</p>
+          <div class="sync-cards">
+            <div class="sync-card">
+              <h3>Instant Local Workspace</h3>
+              <p>Start editing immediately with zero sign-up. All LaTeX projects, snapshots, and conversations auto-save locally.</p>
+              <button id="btnSyncLocal" class="btn-ink" type="button">Start editing now →</button>
+            </div>
+            <div class="sync-card sage-card">
+              <span class="pill-sage">RECOMMENDED FOR CONTEXT SYNC</span>
+              <h3>Save Changes with Google</h3>
+              <p>Connect your Google account so your extracted resume context, target job description, and settings stay saved when you return.</p>
+              <button id="btnSyncGoogle" class="btn-sage" type="button">Sign in with Google →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="section-wrap faq-wrap">
+        <div>
+          <span class="eyebrow">QUESTIONS</span>
+          <h2 class="serif-h2">A little clarity.<br />A confident start.</h2>
+        </div>
+        <div class="faq-list">
+          <div class="faq-item">
+            <strong>Do I need Overleaf installed?</strong>
+            <p>No. Tectonic compiles your LaTeX locally into real A4/Letter PDFs with SyncTeX and exports Overleaf-compatible .zip archives.</p>
+          </div>
+          <div class="faq-item">
+            <strong>Which AI models are supported?</strong>
+            <p>NVIDIA NIM free endpoints (with dual-key failover), Google Gemini, OpenAI ChatGPT, Anthropic Claude, and local Ollama.</p>
+          </div>
+          <div class="faq-item">
+            <strong>How does Google login work?</strong>
+            <p>Signing in saves your uploaded resume text, job description, and preferences to your profile so you never lose context on reload.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOOTER CTA -->
+      <section class="terra-cta">
+        <div class="terra-inner">
+          <div>
+            <span class="eyebrow light">READY WHEN YOU ARE</span>
+            <h2 class="serif-h2 light">The next chapter is yours.</h2>
+          </div>
+          <button id="btnFooterStart" class="btn-white" type="button">Launch Resume Studio →</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       VIEW B: FOLIO WORKSPACE (EDITOR + TEMPLATES + MY RESUMES)
+       ========================================================= -->
+  <div id="view-workspace" class="app-shell" style="display:none;">
+    <!-- LEFT SIDEBAR -->
+    <aside id="leftSidebar" class="folio-sidebar">
+      <div class="sb-top">
+        <button id="btnBackLanding" class="brand-link" type="button" title="Back to Landing Page">
+          <span class="brand-sq">R</span>
+          <div class="brand-stack">
+            <span class="brand-wordmark">folio</span>
+            <span class="brand-sub">RESUME STUDIO</span>
+          </div>
+        </button>
+
+        <button id="btnWorkspacePill" class="ws-pill" type="button" title="Switch Workspace / Project">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span id="wsNameLabel">Personal workspace</span>
+          <span>▾</span>
+        </button>
+      </div>
+
+      <div class="sb-scroll">
+        <div class="sb-group">
+          <div class="sb-label">WORKSPACE</div>
+          <button class="sb-item active" data-panel="editor" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/></svg>
+            <span>Resume editor</span>
+          </button>
+          <button class="sb-item" data-panel="resumes" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>My resumes</span>
+          </button>
+          <button class="sb-item" data-panel="templates" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Templates</span>
+          </button>
+        </div>
+
+        <div class="sb-group">
+          <div class="sb-label">TOOLS</div>
+          <button id="navAiStudio" class="sb-item" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/></svg>
+            <span>AI writing studio</span>
+          </button>
+          <button id="navHistory" class="sb-item" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Version history</span>
+          </button>
+          <button id="navLatexFiles" class="sb-item" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>LaTeX files</span>
+          </button>
+          <button id="navSettings" class="sb-item" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>AI &amp; Settings</span>
+          </button>
+        </div>
+
+        <div class="sb-group">
+          <div class="sb-label">RECENT CHATS</div>
+          <div id="recentConversations" class="sb-recents"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Context Sync Card (Replaces Pro Upsell) -->
+      <div class="sb-bottom">
+        <div id="syncCard" class="sync-promo-card">
+          <div class="sync-tag">CONTEXT SYNC</div>
+          <h4 id="syncCardTitle">Save your context across sessions.</h4>
+          <p id="syncCardDesc">Keep your uploaded resume, JD, and edits backed up with Google login.</p>
+          <button id="btnSidebarAuth" class="btn-sage btn-sm" type="button">Sign in with Google</button>
+        </div>
+
+        <div class="user-row" id="userProfileRow">
+          <div id="userAvatar" class="avatar-circle">RF</div>
+          <div class="user-meta">
+            <strong id="userNameLabel">Guest Workspace</strong>
+            <span id="userSubLabel">Local session · Click to sign in</span>
+          </div>
+          <button id="btnUserMenu" class="btn-icon-sm" type="button" title="Account &amp; Save">•••</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE -->
+    <div class="main-col">
+      <!-- PANEL 1: RESUME EDITOR -->
+      <section id="panel-editor" class="center-panel active">
+        <header class="ws-header">
+          <div class="ws-title-block">
+            <span class="ws-crumb">WORKSPACE / RESUME EDITOR</span>
+            <div class="ws-title-row">
+              <select id="projectSelect" class="title-select" title="Switch Resume"></select>
+              <button id="btnRenameProject" class="btn-icon-sm" type="button" title="Rename Resume">✎</button>
+            </div>
+          </div>
+
+          <div class="ws-head-actions">
+            <span id="saveIndicator" class="saved-pill">
+              <span class="dot"></span>
+              <span id="saveText">All changes saved</span>
+            </span>
+
+            <button id="btnUndo" class="btn-outline btn-xs" type="button" title="Undo (Ctrl+Z)">↶</button>
+            <button id="btnRedo" class="btn-outline btn-xs" type="button" title="Redo (Ctrl+Shift+Z)">↷</button>
+
+            <div class="model-switcher-wrap" style="position:relative;">
+              <button id="btnModelSelector" class="btn-outline btn-sm" type="button">
+                <span class="dot green"></span>
+                <span id="activeModelLabel">NVIDIA · laguna-xs-2.1</span>
+                <span>▾</span>
+              </button>
+              <div id="modelPopover" class="model-popover">
+                <div class="popover-head">
+                  <span>Select AI Model</span>
+                  <button id="btnPopoverFetch" class="btn-outline btn-xs" type="button">Fetch</button>
+                </div>
+                <div id="popoverModelList" class="popover-list"></div>
+                <div class="popover-foot">
+                  <button id="btnPopoverSettings" class="btn-outline btn-xs" style="width:100%;" type="button">Configure Providers &amp; Keys...</button>
+                </div>
+              </div>
+            </div>
+
+            <a id="btnExportZip" class="btn-outline btn-sm" href="#" download>Export ZIP</a>
+            <a id="btnExportPdf" class="btn-terracotta btn-sm" href="#" download>Export PDF</a>
+          </div>
+        </header>
+
+        <!-- Secondary View & Zoom Strip -->
+        <div class="sub-strip">
+          <div class="mode-pills">
+            <button class="mode-pill active" data-edmode="preview" type="button">● Preview</button>
+            <button class="mode-pill" data-edmode="code" type="button">⌘ LaTeX source</button>
+            <button class="mode-pill" data-edmode="split" type="button">◫ Split</button>
+          </div>
+
+          <div class="sub-right-tools">
+            <button id="btnPrevPage" class="btn-icon-sm" type="button" title="Previous Page">‹</button>
+            <span id="pageIndicator" class="mono-sm">1 / 1</span>
+            <button id="btnNextPage" class="btn-icon-sm" type="button" title="Next Page">›</button>
+            <span class="v-sep"></span>
+            <button id="btnZoomOut" class="btn-icon-sm" type="button" title="Zoom Out">A−</button>
+            <button id="btnZoomFit" class="btn-ghost-sm" type="button"><span id="zoomLabel" class="mono-sm">Fit</span></button>
+            <button id="btnZoomIn" class="btn-icon-sm" type="button" title="Zoom In">A+</button>
+            <button id="btnFullscreenPdf" class="btn-icon-sm" type="button" title="Fullscreen">↗</button>
+            <span class="v-sep"></span>
+            <label class="auto-chk"><input id="autoCompileToggle" type="checkbox" checked /> Auto</label>
+            <button id="btnCompile" class="btn-outline btn-xs" type="button">Compile</button>
+          </div>
+        </div>
+
+        <!-- Compilation Error Banner -->
+        <div id="pdfErrorBanner" class="error-banner" style="display:none;">
+          <div><strong>Compilation Error:</strong> <span id="pdfErrorSummary"></span></div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnViewLogsBanner" class="btn-outline btn-xs" type="button">View Log</button>
+            <button id="btnBannerAiFix" class="btn-terracotta btn-xs" type="button">Fix with AI</button>
+          </div>
+        </div>
+
+        <!-- Editor / Preview Stage -->
+        <div id="workspaceSplit" class="stage-split mode-preview">
+          <!-- LATEX EDITOR PANE -->
+          <section id="editorPane" class="editor-pane">
+            <div class="files-bar">
+              <div id="editorTabs" class="editor-tabs"></div>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <button id="btnCreateFile" class="btn-outline btn-xs" type="button">+ File</button>
+                <button id="btnUploadFile" class="btn-outline btn-xs" type="button">Upload</button>
+                <input id="fileUploadInput" type="file" accept=".tex,.cls,.sty,.bib,.zip" style="display:none" />
+              </div>
+            </div>
+            <div id="editorHost" class="editor-host"></div>
+          </section>
+
+          <div id="splitDivider" class="split-divider" title="Drag to resize"></div>
+
+          <!-- PDF PREVIEW PANE -->
+          <section id="pdfPane" class="pdf-pane">
+            <div class="pdf-meta-bar">
+              <span class="mono-sm" id="pageMetaLabel">PAGE 01 / A4 DOCUMENT</span>
+              <span id="atsBadgeLabel" class="ats-pill">ATS-FRIENDLY LAYOUT</span>
+            </div>
+
+            <div id="pdfStage" class="pdf-stage">
+              <div id="pdfSkeleton" class="pdf-skeleton" style="display:none;">
+                <div class="skel-page">
+                  <div class="skel-line w-40"></div>
+                  <div class="skel-line w-70"></div>
+                  <div class="skel-line w-90"></div>
+                  <div class="skel-line w-85"></div>
+                </div>
+              </div>
+              <div id="pdfPagesContainer" class="pdf-pages"></div>
+              <iframe id="pdfIframeFallback" class="pdf-iframe-fallback" style="display:none;"></iframe>
+              <div id="pdfEmptyState" class="pdf-empty" style="display:none;">
+                <p>Click Compile to render your LaTeX PDF.</p>
+              </div>
+            </div>
+
+            <div class="pdf-footer-bar">
+              <button id="btnToggleLogs" class="footer-status-btn" type="button">
+                <span class="mono-sm" id="footerFileLabel">main.tex</span>
+                <span>·</span>
+                <span id="compileStatusBadge">Ready</span>
+                <span id="errorCountBadge" class="err-pill" style="display:none;">0 errors</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Collapsible Compiler Console -->
+        <div id="logsDrawer" class="console-drawer collapsed">
+          <div id="logsHeader" class="console-head">
+            <span>Compiler Output</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button id="btnAiFix" class="btn-terracotta btn-xs" style="display:none;" type="button">Fix with AI</button>
+              <button id="btnCloseLogs" class="btn-outline btn-xs" type="button">Hide</button>
+            </div>
+          </div>
+          <div id="logsBody" class="console-body">No compile output yet.</div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: TEMPLATES GALLERY (IMAGE #3) -->
+      <section id="panel-templates" class="center-panel gallery-panel">
+        <header class="ws-header">
+          <div class="ws-title-block">
+            <span class="ws-crumb">TEMPLATE LIBRARY</span>
+            <h2 class="serif-title-sm">Find your next great first impression.</h2>
+          </div>
+          <div class="ws-head-actions">
+            <button id="btnGalleryCommunity" class="btn-outline btn-sm" type="button">Browse 700+ Online</button>
+            <button id="btnGalleryImportUrl" class="btn-terracotta btn-sm" type="button">Import template</button>
+          </div>
+        </header>
+
+        <div class="gallery-scroll">
+          <h1 class="serif-h2">Designed for the role you want.</h1>
+          <p class="gallery-sub">ATS-conscious LaTeX layouts, carefully typeset and easy to customize.</p>
+
+          <div id="templateCategoryPills" class="gal-pills">
+            <button class="gal-pill active" data-cat="All" type="button">All templates</button>
+            <button class="gal-pill" data-cat="Software Engineer" type="button">Software engineering</button>
+            <button class="gal-pill" data-cat="Data Engineer" type="button">Data &amp; analytics</button>
+            <button class="gal-pill" data-cat="Product Manager" type="button">Product &amp; design</button>
+            <button class="gal-pill" data-cat="Minimal Professional" type="button">Minimal</button>
+            <button class="gal-pill" data-cat="Academic" type="button">Academic</button>
+          </div>
+
+          <div id="curatedTemplatesSection">
+            <div id="curatedGrid" class="folio-tpl-grid"></div>
+          </div>
+
+          <div id="communityTemplatesSection" style="display:none; flex-direction:column; gap:14px;">
+            <div style="display:flex; gap:8px; max-width:580px;">
+              <input id="olSearchInput" class="input" placeholder="Search 700+ community Overleaf CV templates..." />
+              <button id="btnOlSearch" class="btn-terracotta btn-sm" type="button">Search</button>
+            </div>
+            <div id="olSearchMeta" class="muted-sm"></div>
+            <div id="olGrid" class="folio-tpl-grid"></div>
+            <div style="display:flex; gap:8px;">
+              <button id="btnOlPrev" class="btn-outline btn-sm" type="button">Previous</button>
+              <button id="btnOlNext" class="btn-outline btn-sm" type="button">Next</button>
+            </div>
+          </div>
+
+          <div id="importUrlSection" style="display:none; flex-direction:column; gap:10px; max-width:600px;">
+            <p class="muted-sm">Paste any public Overleaf template page URL to import its LaTeX source into your workspace:</p>
+            <div style="display:flex; gap:8px;">
+              <input id="olImportUrl" class="input" placeholder="https://www.overleaf.com/latex/templates/..." />
+              <button id="btnOlImport" class="btn-terracotta btn-sm" type="button">Import</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: MY RESUMES -->
+      <section id="panel-resumes" class="center-panel gallery-panel">
+        <header class="ws-header">
+          <div class="ws-title-block">
+            <span class="ws-crumb">WORKSPACE / MY RESUMES</span>
+            <h2 class="serif-title-sm">Your saved resume projects.</h2>
+          </div>
+          <div class="ws-head-actions">
+            <button id="btnNewResumeFromTemplates" class="btn-terracotta btn-sm" type="button">+ New from template</button>
+          </div>
+        </header>
+        <div class="gallery-scroll">
+          <div id="myResumesGrid" class="resumes-grid"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT AI COPILOT PANEL (IMAGE #1) -->
+    <aside id="copilotDrawer" class="copilot-panel">
+      <div class="cp-head">
+        <div>
+          <div class="cp-title">✦ AI Copilot</div>
+          <div class="cp-sub">Your resume, thoughtfully improved.</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="btnCpOnline" class="online-pill" type="button" title="Switch AI Model">ONLINE</button>
+          <button id="btnNewChat" class="btn-icon-sm" type="button" title="New Conversation">+</button>
+        </div>
+      </div>
+
+      <!-- CURRENT CONTEXT CARD -->
+      <div class="cp-context-card">
+        <div class="cp-ctx-label">CURRENT CONTEXT</div>
+        <div id="cpContextSummary" class="cp-ctx-title">No resume uploaded yet</div>
+        <div id="cpContextSub" class="cp-ctx-sub">Upload PDF/DOCX or paste your profile &amp; target role.</div>
+        <div class="cp-ctx-btns">
+          <input id="resumeUploadInput" type="file" accept=".pdf,.docx,.txt,.md,.tex" style="display:none" />
+          <button id="btnUploadResume" class="btn-outline btn-xs" type="button">Upload resume</button>
+          <button id="btnAskResume" class="btn-sage btn-xs" style="display:none;" type="button">Ask Q&amp;A</button>
+          <button id="btnContextModal" class="btn-outline btn-xs" type="button">Edit profile</button>
+          <button id="btnJdModal" class="btn-outline btn-xs" type="button">+ Job description</button>
+        </div>
+      </div>
+
+      <!-- CHAT / ACTIONS SCROLL AREA -->
+      <div class="cp-scroll">
+        <div class="cp-section-label">What would you like to improve?</div>
+        <div class="cp-section-sub">Choose a focused action or ask in your own words.</div>
+
+        <div class="improve-list">
+          <button class="improve-card prompt-chip" data-action="edit" data-mode="edit" data-prompt="Tailor this resume to the target job description while staying faithful to my experience." type="button">
+            <span class="imp-ico sage">⌖</span>
+            <span class="imp-text"><strong>Tailor to a job description</strong><span>Align skills and experience to a role</span></span>
+            <span class="imp-arr">›</span>
+          </button>
+          <button class="improve-card prompt-chip" data-action="edit" data-mode="edit" data-prompt="Rewrite experience bullet points with strong action verbs and measurable quantified achievements." type="button">
+            <span class="imp-ico blush">↗</span>
+            <span class="imp-text"><strong>Strengthen achievement bullets</strong><span>Make impact clearer and measurable</span></span>
+            <span class="imp-arr">›</span>
+          </button>
+          <button class="improve-card prompt-chip" data-action="review" type="button">
+            <span class="imp-ico sage">✓</span>
+            <span class="imp-text"><strong>Check ATS compatibility</strong><span>Find missing keywords and weak sections</span></span>
+            <span class="imp-arr">›</span>
+          </button>
+          <button class="improve-card prompt-chip" data-action="edit" data-mode="edit" data-prompt="Tighten copy and vertical spacing so the resume fits cleanly onto one page." type="button">
+            <span class="imp-ico lav">↔</span>
+            <span class="imp-text"><strong>Fit resume to one page</strong><span>Improve density without losing substance</span></span>
+            <span class="imp-arr">›</span>
+          </button>
+        </div>
+
+        <div class="extra-pills">
+          <button class="mini-pill prompt-chip" data-action="edit" data-mode="generate" data-prompt="Generate a complete resume in the current LaTeX template using my profile and uploaded resume details." type="button">Generate from profile</button>
+          <button class="mini-pill prompt-chip" data-action="edit" data-mode="edit" data-prompt="Improve the professional summary so it is concise and role-focused." type="button">Improve summary</button>
+          <button class="mini-pill prompt-chip" data-action="edit" data-mode="edit" data-prompt="Optimize ATS keywords and technical skills alignment without keyword stuffing." type="button">ATS keywords</button>
+        </div>
+
+        <div id="chatFeed" class="chat-feed">
+          <div class="insight-card">
+            <div class="insight-tag">✦ QUICK INSIGHT</div>
+            <strong>Ready for your instructions</strong>
+            <p>Upload your resume above to trigger targeted AI questions, or click any focused action to refine the LaTeX live.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM COMPOSER -->
+      <div class="cp-composer">
+        <textarea id="aiInstruction" rows="2" placeholder="Ask AI to refine, explain or rewrite..."></textarea>
+        <div class="cp-comp-foot">
+          <button id="btnAttachContext" class="btn-ghost-sm" type="button">+ Attach context</button>
+          <button id="btnAiSend" class="btn-terracotta btn-xs" type="button">Send ↑</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- =========================================================
+       MODALS (TEMPLATE PREVIEW, CONTEXT, SETTINGS, AUTH, HISTORY)
+       ========================================================= -->
+  <div id="tplPreviewModal" class="modal-backdrop">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <div><h3 id="tplPreviewTitle">Template Preview</h3><p id="tplPreviewMeta" class="muted-sm"></p></div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnApplyPreviewedTpl" class="btn-terracotta btn-sm" type="button">Apply Template</button>
+          <button class="btn-outline btn-sm" data-close="tplPreviewModal" type="button">Close</button>
+        </div>
+      </div>
+      <div class="modal-body" style="padding:0; height:72vh;">
+        <iframe id="tplPreviewFrame" style="width:100%; height:100%; border:none;"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div id="contextModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3>Profile &amp; Target Job Context</h3><p class="muted-sm">Saved to your workspace &amp; synced when signed in</p></div>
+        <button class="btn-outline btn-xs" data-close="contextModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="field-label">Candidate Profile / Extracted Resume Text</label>
+          <textarea id="profileInput" class="textarea" rows="8" placeholder="Upload a PDF/DOCX/TXT resume or paste your background..."></textarea>
+        </div>
+        <div>
+          <label class="field-label">Target Job Description (Optional)</label>
+          <textarea id="jdInput" class="textarea" rows="5" placeholder="Paste target job description..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <button id="btnClearContext" class="btn-outline btn-sm" type="button">Clear</button>
+          <button id="btnSaveContext" class="btn-terracotta btn-sm" type="button">Save Context</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3>AI Engine &amp; Workspace Settings</h3><p class="muted-sm">Choose LLM provider, model, and API keys</p></div>
+        <button class="btn-outline btn-xs" data-close="settingsModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="field-label">Provider</label>
+          <select id="cfgProvider" class="select">
+            <option value="nvidia">NVIDIA NIM Free (2 Built-in Keys + Failover)</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">OpenAI (ChatGPT)</option>
+            <option value="anthropic">Anthropic Claude / NIM Proxy</option>
+            <option value="ollama">Ollama (Local)</option>
+            <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>Model</span>
+            <button id="btnFetchModels" class="btn-outline btn-xs" type="button">Fetch Live Models</button>
+          </label>
+          <select id="cfgModelSelect" class="select"></select>
+          <input id="cfgModelCustom" class="input" style="display:none; margin-top:6px;" placeholder="Enter custom model ID" />
+        </div>
+        <div>
+          <label class="field-label">API Key</label>
+          <input id="cfgApiKey" type="password" class="input" placeholder="Leave blank for preconfigured NVIDIA keys, or enter nvapi- / AIza / sk-" />
+        </div>
+        <div id="cfgBaseUrlRow">
+          <label class="field-label">Endpoint Base URL</label>
+          <input id="cfgBaseUrl" class="input" placeholder="https://integrate.api.nvidia.com/v1" />
+        </div>
+        <label class="auto-chk"><input id="cfgAutoFallback" type="checkbox" checked /> Auto-switch to backup model if selected model fails</label>
+        <div id="cfgTestStatus" class="muted-sm" style="min-height:18px;"></div>
+        <div style="display:flex; justify-content:space-between;">
+          <button id="btnTestConn" class="btn-outline btn-sm" type="button">Test Connection</button>
+          <button id="btnSaveSettings" class="btn-terracotta btn-sm" type="button">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOOGLE / CONTEXT SYNC LOGIN MODAL -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3>Save Your Resume Context</h3><p class="muted-sm">Sign in with Google or a local profile to persist your resume, JD, and changes</p></div>
+        <button class="btn-outline btn-xs" data-close="authModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="googleButtonWrap" style="display:flex; flex-direction:column; gap:8px;">
+          <div id="gSignInContainer"></div>
+          <div id="googleSetupHint" class="muted-sm">
+            To enable live Google Sign-In OAuth on localhost, enter a Google Cloud OAuth Client ID below (or sign in locally right away to save your profile &amp; context on this server):
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input id="inputGoogleClientId" class="input" placeholder="Optional: Google OAuth Client ID (....apps.googleusercontent.com)" />
+            <button id="btnSaveGoogleClientId" class="btn-outline btn-sm" type="button">Enable Google</button>
+          </div>
+        </div>
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;" />
+        <div>
+          <label class="field-label">Quick Local Profile Sync (Saves Context Immediately)</label>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <input id="authLocalName" class="input" placeholder="Your Name (e.g. Jignesh Parmar)" />
+            <input id="authLocalEmail" class="input" placeholder="Email (optional, e.g. parmarjigs1188@gmail.com)" />
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <button id="btnAuthLogout" class="btn-outline btn-sm" style="display:none;" type="button">Sign out</button>
+              <button id="btnAuthLocalSave" class="btn-sage btn-sm" style="margin-left:auto;" type="button">Save &amp; Sync Context</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="historyModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3>Version History</h3><p class="muted-sm">Restore any saved revision</p></div>
+        <button class="btn-outline btn-xs" data-close="historyModal" type="button">✕</button>
+      </div>
+      <div id="historyList" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toastRack" class="toast-rack"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/stex/stex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

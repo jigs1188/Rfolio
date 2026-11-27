@@ -1,0 +1,143 @@
+"""Reverse-engineered Overleaf public gallery search & template source extractor."""
+
+from __future__ import annotations
+
+import html
+import re
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+import requests
+
+ALGOLIA_APP_ID = "SK53GL4JLY"
+ALGOLIA_API_KEY = "9ac63d917afab223adbd2cd09ad0eb17"
+ALGOLIA_URL = f"https://{ALGOLIA_APP_ID}-dsn.algolia.net/1/indexes/gallery-production/query"
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+}
+
+
+def search_overleaf_cv_templates(
+    query: str = "",
+    page: int = 0,
+    hits_per_page: int = 18,
+    tag_filter: str = "cv",
+) -> dict[str, Any]:
+    """Query Overleaf's public Algolia gallery index for CV and Resume templates."""
+    facet_filters: list[Any] = []
+    if tag_filter == "cv":
+        facet_filters.append(["tags.title:CVs and résumés", "tags.title:Résumé / CV"])
+    elif tag_filter == "cover-letter":
+        facet_filters.append(["tags.title:Formal letters", "tags.title:Cover Letter"])
+
+    payload: dict[str, Any] = {
+        "query": query.strip(),
+        "page": max(0, int(page)),
+        "hitsPerPage": min(40, max(1, int(hits_per_page))),
+    }
+    if facet_filters:
+        payload["facetFilters"] = facet_filters
+
+    resp = requests.post(
+        ALGOLIA_URL,
+        headers={
+            "X-Algolia-Application-Id": ALGOLIA_APP_ID,
+            "X-Algolia-API-Key": ALGOLIA_API_KEY,
+            "Content-Type": "application/json",
+        },
+        json=payload,
+        timeout=15,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+
+    items = []
+    for hit in data.get("hits", []):
+        url = hit.get("url") or ""
+        if url.startswith("/"):
+            url = "https://www.overleaf.com" + url
+        items.append(
+            {
+                "id": hit.get("objectID") or url.rstrip("/").split("/")[-1],
+                "title": hit.get("title") or "Untitled Template",
+                "author": hit.get("author") or "Unknown",
+                "description": hit.get("description") or "",
+                "url": url,
+                "pdfUrl": f"{url}.pdf" if url else "",
+                "imageUrl": hit.get("imageUrl") or "",
+                "tags": [t.get("title") for t in hit.get("tags", []) if isinstance(t, dict) and t.get("title")],
+                "featured": bool(hit.get("featured")),
+            }
+        )
+
+    return {
+        "items": items,
+        "total": data.get("nbHits", 0),
+        "page": data.get("page", 0),
+        "nbPages": data.get("nbPages", 1),
+    }
+
+
+def _find_matching_cls(doc_class: str, cls_library_dir: Path) -> dict[str, str]:
+    """Attach a bundled .cls file if the imported template depends on a known custom class."""
+    attached: dict[str, str] = {}
+    if not doc_class or not cls_library_dir.exists():
+        return attached
+    candidate = cls_library_dir / f"{doc_class}.cls"
+    if candidate.is_file():
+        attached[f"{doc_class}.cls"] = candidate.read_text(encoding="utf-8")
+    return attached
+
+
+def import_overleaf_template(url: str, cls_library_dir: Path) -> dict[str, Any]:
+    """Fetch a public Overleaf template page and extract its LaTeX source & metadata."""
+    clean_url = url.strip()
+    if not clean_url.startswith("https://www.overleaf.com/"):
+        raise ValueError("URL must start with https://www.overleaf.com/")
+
+    resp = requests.get(clean_url, headers=HEADERS, timeout=20)
+    resp.raise_for_status()
+    raw = resp.text
+
+    title_m = re.search(r'<meta[^>]+name="twitter:title"[^>]+content="([^"]*)"', raw)
+    title = html.unescape(title_m.group(1)).strip() if title_m else clean_url.rstrip("/").split("/")[-2]
+
+    desc_m = re.search(r'<meta[^>]+name="description"[^>]+content="([^"]*)"', raw)
+    description = html.unescape(desc_m.group(1)).strip() if desc_m else ""
+
+    img_m = re.search(r'<meta[^>]+name="image"[^>]+content="([^"]+)"', raw)
+    preview_image = html.unescape(img_m.group(1)) if img_m else ""
+
+    mf_m = re.search(r"mainFile=([^&\"]+)", html.unescape(raw))
+    main_file = urllib.parse.unquote(mf_m.group(1)) if mf_m else "main.tex"
+    if not main_file.endswith(".tex"):
+        main_file = "main.tex"
+
+    src_m = re.search(r'id="modalViewSource".*?<pre><code>(.*?)</code></pre>', raw, re.S)
+    if not src_m:
+        raise ValueError("Could not find public LaTeX source (#modalViewSource) on this Overleaf page.")
+
+    tex_source = html.unescape(src_m.group(1))
+    dc_m = re.search(r"\\documentclass(?:\[[^\]]*\])?\{([^\}]+)\}", tex_source)
+    doc_class = dc_m.group(1).strip() if dc_m else "article"
+
+    files: dict[str, str] = {main_file: tex_source}
+    files.update(_find_matching_cls(doc_class, cls_library_dir))
+
+    # Extract external repo links (e.g., GitHub) for reference if custom .cls is missing
+    gh_m = re.search(r'href="(https://github\.com/[^"]+)"', raw)
+    github_url = gh_m.group(1) if gh_m else ""
+
+    return {
+        "name": title,
+        "description": description,
+        "sourceUrl": clean_url,
+        "pdfUrl": f"{clean_url.rstrip('/')}.pdf",
+        "previewImage": preview_image,
+        "mainFile": main_file,
+        "documentClass": doc_class,
+        "githubUrl": github_url,
+        "files": files,
+    }

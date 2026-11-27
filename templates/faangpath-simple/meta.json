@@ -1,0 +1,11 @@
+{
+  "slug": "faangpath-simple",
+  "name": "FAANGPath Simple Template",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/faangpath-simple-template/npsfpdqnxmbc",
+  "mainFile": "resume_faangpath.tex",
+  "previewImage": "https://writelatex.s3.amazonaws.com/published_ver/26352.jpeg?X-Amz-Expires=14400&X-Amz-Date=20261127T005057Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAWJBOALPNFPV7PVH5%2F20261127%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=be68f8dc1266eb03e75b52b3d2b10049854460f02b57b4552a06e6239cb135ff",
+  "documentClass": "resume",
+  "category": "Product Manager",
+  "atsFriendly": true,
+  "description": "Clean executive & product-oriented single-column format using resume.cls."
+}

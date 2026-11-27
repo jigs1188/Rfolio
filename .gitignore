@@ -1,0 +1,11 @@
+config.local.json
+.env
+.env.*
+workspaces/
+accounts/
+__pycache__/
+*.pyc
+*.pyo
+vendor/
+bin/
+.DS_Store

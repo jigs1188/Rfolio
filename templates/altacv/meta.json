@@ -1,0 +1,11 @@
+{
+  "slug": "altacv",
+  "name": "AltaCV Modern Sidebar",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/altacv-template/trgqjpwnmtgv",
+  "mainFile": "sample.tex",
+  "previewImage": "https://writelatex.s3.amazonaws.com/published_ver/45792.jpeg?X-Amz-Expires=14400&X-Amz-Date=20261127T005058Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAWJBOALPNFPV7PVH5%2F20261127%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=f0b8def67bdb4afe2454083e1140bfa0bfe8e09057a245046edf925747ed9ba6",
+  "documentClass": "altacv",
+  "category": "Academic",
+  "atsFriendly": false,
+  "description": "Modern two-column sidebar CV ideal for academic, research, and design-forward profiles."
+}

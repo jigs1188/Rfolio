@@ -1,0 +1,11 @@
+{
+  "slug": "jakes-resume",
+  "name": "Jake's Resume (SWE Classic)",
+  "sourceUrl": "https://www.overleaf.com/latex/templates/jakes-resume/syzfjbzwjncs",
+  "mainFile": "main.tex",
+  "previewImage": "https://writelatex.s3.amazonaws.com/published_ver/16158.jpeg?X-Amz-Expires=14400&X-Amz-Date=20261127T005056Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAWJBOALPNFPV7PVH5%2F20261127%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=cea3b169bd7e8020ba5f99242dd041db87b2e4cd72a959fbaf59f0047c403822",
+  "documentClass": "article",
+  "category": "Software Engineer",
+  "atsFriendly": true,
+  "description": "Classic single-column ATS-friendly software engineering resume with clean section rules."
+}

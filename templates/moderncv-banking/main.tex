@@ -1,0 +1,40 @@
+\documentclass[11pt,a4paper,sans]{moderncv}
+\moderncvstyle{banking}
+\moderncvcolor{blue}
+\usepackage[scale=0.82]{geometry}
+
+\name{Alex}{Morgan}
+\title{Senior Software Engineer}
+\address{San Francisco, CA}{United States}
+\phone[mobile]{+1~(415)~555-0192}
+\email{alex.morgan@example.com}
+\homepage{alexmorgan.dev}
+\social[linkedin]{alexmorgan}
+\social[github]{alexmorgan}
+
+\begin{document}
+\makecvtitle
+
+\section{Summary}
+\cvitem{}{Full-stack and distributed systems engineer with 6+ years building high-throughput backend APIs, developer tooling, and cloud-native platforms.}
+
+\section{Experience}
+\cventry{2022--Present}{Senior Software Engineer}{Acme Cloud Systems}{San Francisco, CA}{}{
+\begin{itemize}
+  \item Architected event-driven ingestion pipeline processing 180M+ daily events in Go and Kafka, reducing p99 latency by 42\%.
+  \item Led migration of 14 microservices to Kubernetes with automated canary rollouts and zero-downtime deployments.
+\end{itemize}}
+\cventry{2019--2022}{Software Engineer}{Northstar Analytics}{Seattle, WA}{}{
+\begin{itemize}
+  \item Built React/TypeScript analytics workspace and GraphQL API serving 45k monthly enterprise users.
+  \item Cut PostgreSQL analytical query times from 3.4s to 180ms via materialized views and composite indexing.
+\end{itemize}}
+
+\section{Education}
+\cventry{2015--2019}{B.S. in Computer Science}{University of Washington}{Seattle, WA}{\textit{GPA: 3.87/4.0}}{}
+
+\section{Technical Skills}
+\cvitem{Languages}{Go, Python, TypeScript, SQL, C++}
+\cvitem{Infrastructure}{Kubernetes, Docker, Terraform, AWS, Kafka, PostgreSQL, Redis}
+
+\end{document}

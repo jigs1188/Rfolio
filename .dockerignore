@@ -1,0 +1,12 @@
+.git
+.gitignore
+workspaces
+accounts
+__pycache__
+*.pyc
+*.pyo
+vendor
+bin
+config.local.json
+.env
+.env.*

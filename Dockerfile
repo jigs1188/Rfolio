@@ -11,7 +11,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN mkdir -p workspaces accounts
+RUN mkdir -p workspaces accounts \
+    && python3 -c "from compiler import compile_project; import json, os; [compile_project({fn: open(f'templates/{s}/{fn}').read() for fn in os.listdir(f'templates/{s}') if fn.endswith(('.tex','.cls','.sty'))}, json.load(open(f'templates/{s}/meta.json'))['mainFile'], f'/tmp/{s}.pdf') for s in ('jakes-resume','faangpath-simple')]; import glob; [os.remove(p) for p in glob.glob('/tmp/*.pdf')]"
 
 ENV PORT=8765
 EXPOSE 8765

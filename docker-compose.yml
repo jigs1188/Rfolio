@@ -1,0 +1,23 @@
+services:
+  rfolio:
+    build: .
+    container_name: rfolio-studio
+    ports:
+      - "8765:8765"
+    environment:
+      - PORT=8765
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
+      - NVIDIA_API_KEY_2=${NVIDIA_API_KEY_2:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+    volumes:
+      - ./workspaces:/app/workspaces
+      - ./accounts:/app/accounts
+      - ./config.local.json:/app/config.local.json:ro
+      - tectonic_cache:/root/.cache/Tectonic
+    restart: unless-stopped
+
+volumes:
+  tectonic_cache:

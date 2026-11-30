@@ -1,7 +1,7 @@
 /** AI Copilot panel: context card, resume upload + Q&A, chat history & account context sync. */
 
-import { $, api, arrayBufferToBase64, state, toast } from "./api.js";
-import { applyCompileResult, selectFile } from "./editor.js?v=4";
+import { $, api, arrayBufferToBase64, state, toast } from "./api.js?v=5";
+import { applyCompileResult, selectFile } from "./editor.js?v=6";
 
 function storageKey(pid) {
   return `resume_studio_chats_${pid}`;
@@ -277,7 +277,7 @@ export async function runAiReview() {
   }
 }
 
-export async function runAiEdit(mode, customInstruction) {
+export async function runAiEdit(mode, customInstruction, retried = false) {
   if (!state.project) return;
   const instruction = (customInstruction ?? $("aiInstruction").value).trim();
   if (!instruction && mode !== "fix") return;
@@ -285,7 +285,9 @@ export async function runAiEdit(mode, customInstruction) {
   const btn = $("btnAiSend");
   btn.disabled = true;
   btn.textContent = "Working...";
-  pushMessage({ role: "user", text: mode === "fix" ? "Fix LaTeX compilation errors" : instruction });
+  if (!retried) {
+    pushMessage({ role: "user", text: mode === "fix" ? "Fix LaTeX compilation errors" : instruction });
+  }
 
   try {
     const res = await api("/api/ai/edit", {
@@ -328,6 +330,14 @@ export async function runAiEdit(mode, customInstruction) {
     }
     toast(res.noChange ? "AI replied in chat" : "Resume updated", "ok");
   } catch (err) {
+    if (!retried && /do not have access|not found/i.test(err.message) && window.rfolioRecoverWorkspace) {
+      try {
+        await window.rfolioRecoverWorkspace();
+        return await runAiEdit(mode, customInstruction, true);
+      } catch {
+        /* fall through */
+      }
+    }
     pushMessage({ role: "error", title: "AI Error", text: err.message });
     toast(err.message, "err");
   } finally {

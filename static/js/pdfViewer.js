@@ -1,6 +1,6 @@
 /** Real compiled PDF renderer: A4 scaling, text-aware SyncTeX double-click jump, pagination & fullscreen. */
 
-import { $, api, state, toast } from "./api.js";
+import { $, api, state, toast } from "./api.js?v=5";
 
 let pdfDoc = null;
 let currentPage = 1;

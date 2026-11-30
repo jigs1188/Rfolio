@@ -1,6 +1,6 @@
 /** Editorial Resume Template Gallery (matching Image #3) + Landing preview cards. */
 
-import { $, api, state, toast } from "./api.js";
+import { $, api, state, toast } from "./api.js?v=5";
 import { renderThumbnailCanvas } from "./pdfViewer.js?v=2";
 
 let activeCategory = "All";

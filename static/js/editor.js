@@ -1,6 +1,6 @@
 /** LaTeX CodeMirror editor, mode switching (Preview/Code/Split), SyncTeX jump & compilation. */
 
-import { $, api, arrayBufferToBase64, state, toast } from "./api.js";
+import { $, api, arrayBufferToBase64, state, toast } from "./api.js?v=5";
 import { renderPdfFromUrl, setCompileErrorBanner, setPdfLoading } from "./pdfViewer.js?v=2";
 
 let cm = null;
@@ -123,7 +123,7 @@ export function applyCompileResult(res) {
   }
 }
 
-export async function compileNow() {
+export async function compileNow(retried = false) {
   if (!state.project) return;
   $("compileStatusBadge").textContent = "Compiling...";
   setPdfLoading(true);
@@ -134,6 +134,14 @@ export async function compileNow() {
     });
     applyCompileResult(res);
   } catch (err) {
+    if (!retried && /do not have access|not found/i.test(err.message) && window.rfolioRecoverWorkspace) {
+      try {
+        await window.rfolioRecoverWorkspace();
+        return compileNow(true);
+      } catch {
+        /* fall through to banner */
+      }
+    }
     setPdfLoading(false);
     $("compileStatusBadge").textContent = "Compile error";
     $("logsBody").textContent = err.message;

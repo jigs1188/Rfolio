@@ -734,9 +734,9 @@
         <div id="googleButtonWrap" style="display:flex; flex-direction:column; gap:8px;">
           <div id="gSignInContainer"></div>
           <div id="googleSetupHint" class="muted-sm">
-            To enable live Google Sign-In OAuth on localhost, enter a Google Cloud OAuth Client ID below (or sign in locally right away to save your profile &amp; context on this server):
+            To enable Google Sign-In, set <code>GOOGLE_CLIENT_ID</code> in your server environment (or enter it locally below):
           </div>
-          <div style="display:flex; gap:6px;">
+          <div id="googleConfigRow" style="display:flex; gap:6px;">
             <input id="inputGoogleClientId" class="input" placeholder="Optional: Google OAuth Client ID (....apps.googleusercontent.com)" />
             <button id="btnSaveGoogleClientId" class="btn-outline btn-sm" type="button">Enable Google</button>
           </div>
@@ -772,6 +772,6 @@
   <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/stex/stex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-  <script type="module" src="/js/app.js?v=4"></script>
+  <script type="module" src="/js/app.js?v=6"></script>
 </body>
 </html>

@@ -51,8 +51,12 @@ def verify_google_credential(id_token: str) -> dict[str, Any]:
         raise ValueError(f"Invalid Google token ({resp.status_code}): {resp.text[:200]}")
     data = resp.json()
     expected_aud = get_google_client_id()
-    if expected_aud and data.get("aud") != expected_aud:
+    if not expected_aud:
+        raise ValueError("Google Sign-In is not configured on this server (missing GOOGLE_CLIENT_ID).")
+    if data.get("aud") != expected_aud:
         raise ValueError("Google token audience mismatch.")
+    if str(data.get("email_verified") or "").lower() != "true":
+        raise ValueError("Google account email is not verified.")
     sub = str(data.get("sub") or "")
     if not sub:
         raise ValueError("Google token missing subject ID.")

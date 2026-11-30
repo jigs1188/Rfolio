@@ -9,13 +9,13 @@ import {
   RECOMMENDED_NVIDIA_MODELS,
   state,
   toast,
-} from "./api.js";
+} from "./api.js?v=5";
 import {
   initCopilot,
   loadProjectConversations,
   syncContextToAccount,
   updateContextSummary,
-} from "./copilot.js";
+} from "./copilot.js?v=6";
 import {
   applyCompileResult,
   compileNow,
@@ -26,7 +26,7 @@ import {
   setEditorViewMode,
   setSaveState,
   undoEditor,
-} from "./editor.js?v=4";
+} from "./editor.js?v=6";
 import { initPdfControls, renderPdfFromUrl } from "./pdfViewer.js?v=2";
 import {
   initTemplatesGallery,
@@ -316,10 +316,25 @@ function syncUserUi() {
 function initGoogleSignInButton() {
   const wrap = $("gSignInContainer");
   if (!wrap) return;
-  wrap.innerHTML = "";
-  if (!state.googleClientId) return;
+  wrap.textContent = "";
+  const cfgRow = $("googleConfigRow");
+  const hint = $("googleSetupHint");
+  const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
+  if (!state.googleClientId) {
+    if (cfgRow) cfgRow.style.display = isLocal ? "flex" : "none";
+    if (hint) {
+      hint.textContent = isLocal
+        ? "Enter your Google Cloud OAuth Client ID below to test Sign in with Google on localhost, or use quick profile sync."
+        : "Google Sign-In activates automatically once GOOGLE_CLIENT_ID is set in your server Environment Variables.";
+    }
+    return;
+  }
+
+  if (cfgRow) cfgRow.style.display = "none";
+  if (hint) hint.textContent = "Sign in with Google to sync your resumes, uploaded profile, and job descriptions across sessions.";
   $("inputGoogleClientId").value = state.googleClientId;
+
   const renderBtn = () => {
     if (!window.google?.accounts?.id) return;
     window.google.accounts.id.initialize({
@@ -331,9 +346,14 @@ function initGoogleSignInButton() {
             body: JSON.stringify({ credential: response.credential }),
           });
           state.user = res.user;
+          await syncContextToAccount();
+          await refreshProjects();
+          if (state.projects.length && !state.projects.some((p) => p.id === state.project?.id)) {
+            await loadProject(state.projects[0].id);
+          }
           syncUserUi();
           $("authModal").classList.remove("open");
-          toast(`Signed in as ${state.user.name}`, "ok");
+          toast(`Signed in with Google as ${state.user.name}`, "ok");
         } catch (err) {
           toast(err.message, "err");
         }
@@ -618,6 +638,35 @@ function bindEvents() {
     toast(`Active model: ${state.llm.model}`, "ok");
   });
 }
+
+async function recoverWorkspaceSession() {
+  const preserveFiles = state.project?.files && Object.keys(state.project.files).length ? state.project.files : null;
+  const preserveMain = state.project?.mainFile || "main.tex";
+  const preserveName = state.project?.name || "Recovered Resume";
+  await refreshProjects();
+  const created = await api("/api/projects", {
+    method: "POST",
+    body: JSON.stringify(
+      preserveFiles
+        ? { name: preserveName, mainFile: preserveMain, files: preserveFiles }
+        : { templateSlug: state.templates[0]?.slug || "jakes-resume" }
+    ),
+  });
+  await refreshProjects();
+  state.project = created.project;
+  const files = Object.keys(state.project.files);
+  const main = files.includes(state.project.mainFile) ? state.project.mainFile : files[0];
+  state.openTabs = main ? [main] : [];
+  $("btnExportPdf").href = `/api/projects/${state.project.id}/pdf`;
+  $("btnExportZip").href = `/api/projects/${state.project.id}/export`;
+  renderProjectSelect();
+  if (main) selectFile(main);
+  setSaveState(true);
+  toast("Workspace session refreshed cleanly — your files were preserved.", "ok");
+  return state.project.id;
+}
+
+window.rfolioRecoverWorkspace = recoverWorkspaceSession;
 
 async function boot() {
   initEditor();

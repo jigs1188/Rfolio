@@ -82,9 +82,37 @@ def ensure_schema() -> None:
                         context_json TEXT NOT NULL DEFAULT '{}',
                         updated_at BIGINT NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS rfolio_meta (
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL
+                    );
                     """
                 )
         _SCHEMA_READY = True
+
+
+def get_or_create_meta_secret(generator_fn) -> str | None:
+    if not is_db_enabled():
+        return None
+    ensure_schema()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT value FROM rfolio_meta WHERE key = 'session_secret'")
+            row = cur.fetchone()
+            if row and row[0]:
+                return str(row[0]).strip()
+            new_val = generator_fn()
+            cur.execute(
+                """
+                INSERT INTO rfolio_meta (key, value)
+                VALUES ('session_secret', %s)
+                ON CONFLICT (key) DO NOTHING
+                """,
+                (new_val,),
+            )
+            cur.execute("SELECT value FROM rfolio_meta WHERE key = 'session_secret'")
+            row2 = cur.fetchone()
+            return str(row2[0]).strip() if row2 and row2[0] else new_val
 
 
 def save_project_record(pdir: Path) -> None:
@@ -271,6 +299,18 @@ def delete_project_record(project_id: str) -> None:
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM rfolio_projects WHERE id = %s", (clean_id,))
+
+
+def claim_workspace_projects(old_owner_id: str, new_owner_id: str) -> None:
+    if not is_db_enabled() or not old_owner_id or not new_owner_id or old_owner_id == new_owner_id:
+        return
+    ensure_schema()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE rfolio_projects SET owner_id = %s WHERE owner_id = %s",
+                (new_owner_id, old_owner_id),
+            )
 
 
 def save_account_record(account: dict[str, Any]) -> None:

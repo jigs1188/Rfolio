@@ -55,6 +55,7 @@ from security import (
 import seo_data
 import seo_pages
 from storage import (
+    claim_workspace_projects,
     delete_project_record,
     hydrate_project_to_disk,
     is_db_enabled,
@@ -177,6 +178,22 @@ def _append_conversation_turn(pdir: Path, user_msg: dict[str, Any], assistant_ms
     convs[0]["messages"] = (convs[0].get("messages") or [])[-18:] + [user_msg, assistant_msg]
     convs[0]["title"] = str((convs[0]["messages"][0] or {}).get("text") or "Session")[:48]
     conv_path.write_text(json.dumps(convs[:12], indent=2), encoding="utf-8")
+
+
+def _adopt_guest_projects(ws_id: str, uid: str) -> None:
+    if not ws_id or not uid or ws_id == uid:
+        return
+    for pdir in WORKSPACES_DIR.iterdir():
+        meta_path = pdir / "project.json"
+        if pdir.is_dir() and meta_path.is_file():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                if meta.get("ownerId") == ws_id:
+                    meta["ownerId"] = uid
+                    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+    claim_workspace_projects(ws_id, uid)
 
 
 def _create_project(
@@ -711,6 +728,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing Google credential"})
                     return
                 user = verify_google_credential(cred)
+                ws_id = self._get_workspace_id()
+                _adopt_guest_projects(ws_id, user["uid"])
                 signed_uid = sign_cookie_value(user["uid"])
                 self._send_json(
                     HTTPStatus.OK,
@@ -726,6 +745,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Name or email is required"})
                     return
                 user = create_local_account(name=name or email.split("@")[0], email=email)
+                ws_id = self._get_workspace_id()
+                _adopt_guest_projects(ws_id, user["uid"])
                 signed_uid = sign_cookie_value(user["uid"])
                 self._send_json(
                     HTTPStatus.OK,

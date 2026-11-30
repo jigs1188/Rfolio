@@ -8,11 +8,14 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 from security import ALLOWED_SOURCE_EXTS, safe_rel_path, validate_latex_source
+
+_COMPILE_LOCK = threading.Lock()
 
 # SyncTeX scaled points per PDF point (72.27 TeX pt/in vs 72 PDF bp/in; 65536 sp/TeX pt)
 SP_PER_PDF_PT = 65781.76
@@ -295,13 +298,14 @@ def compile_project(
             cmd = [binary, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "-synctex=1", "-output-directory", str(tmp), str(main_path)]
 
         try:
-            proc = subprocess.run(
-                cmd,
-                cwd=str(tmp),
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-            )
+            with _COMPILE_LOCK:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(tmp),
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_seconds,
+                )
             log_text = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
             expected_pdf = tmp / (Path(main_file).stem + ".pdf")
             # Fallback check if tectonic placed pdf next to main_path

@@ -42,6 +42,14 @@ def _get_secret() -> bytes:
     if env_sec:
         return env_sec.encode("utf-8")
     with _SECRET_LOCK:
+        # Prefer Postgres-persisted secret when DATABASE_URL is configured so Render restarts preserve cookies
+        try:
+            from storage import get_or_create_meta_secret
+            db_sec = get_or_create_meta_secret(lambda: secrets.token_hex(32))
+            if db_sec:
+                return db_sec.encode("utf-8")
+        except Exception:
+            pass
         if SECRET_FILE.is_file():
             return SECRET_FILE.read_bytes().strip()
         sec = secrets.token_hex(32).encode("utf-8")

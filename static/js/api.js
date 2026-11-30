@@ -79,7 +79,16 @@ export async function api(url, opts = {}) {
     headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
     ...opts,
   });
-  const data = await res.json();
+  const raw = await res.text();
+  if (!raw || !raw.trim()) {
+    throw new Error(`Empty response from server (HTTP ${res.status}). If compiling a heavy template on Render Free, retry in a moment or refresh.`);
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error(`Unexpected server response (HTTP ${res.status}). The server may have restarted or timed out—please refresh or retry.`);
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }

@@ -26,8 +26,8 @@ import {
   setEditorViewMode,
   setSaveState,
   undoEditor,
-} from "./editor.js";
-import { initPdfControls, renderPdfFromUrl } from "./pdfViewer.js";
+} from "./editor.js?v=4";
+import { initPdfControls, renderPdfFromUrl } from "./pdfViewer.js?v=2";
 import {
   initTemplatesGallery,
   renderCuratedTemplates,
@@ -39,7 +39,7 @@ function showTopView(viewName) {
   $("view-landing").style.display = isLanding ? "block" : "none";
   $("view-workspace").style.display = isLanding ? "none" : "flex";
   localStorage.setItem("rfolio_last_view", viewName);
-  if (!isLanding && state.project?.hasPdf) {
+  if (!isLanding && state.project?.hasPdf && !$("pdfPagesContainer").children.length) {
     renderPdfFromUrl(`/api/projects/${state.project.id}/pdf?t=${Date.now()}`);
   }
 }
@@ -77,18 +77,44 @@ function renderMyResumes() {
   for (const p of state.projects) {
     const card = document.createElement("div");
     card.className = "resume-item-card";
-    card.innerHTML = `
-      <strong style="font-family:var(--serif); font-size:20px; font-weight:400;">${p.name}</strong>
-      <span class="muted-sm">Updated ${new Date((p.updatedAt || Date.now() / 1000) * 1000).toLocaleString()}</span>
-      <div style="display:flex; gap:6px; margin-top:8px;">
-        <button class="btn-ink btn-xs" data-act="open" type="button">Open</button>
-        <a class="btn-outline btn-xs" href="/api/projects/${p.id}/pdf" target="_blank">PDF</a>
-        <a class="btn-outline btn-xs" href="/api/projects/${p.id}/export" download>ZIP</a>
-        <button class="btn-outline btn-xs" data-act="del" type="button" style="margin-left:auto;">Delete</button>
-      </div>
-    `;
-    card.querySelector('[data-act="open"]').addEventListener("click", () => selectAndOpenProject(p.id));
-    card.querySelector('[data-act="del"]').addEventListener("click", async () => {
+
+    const title = document.createElement("strong");
+    title.style.cssText = "font-family:var(--serif); font-size:20px; font-weight:400;";
+    title.textContent = p.name || "Untitled Resume";
+
+    const upd = document.createElement("span");
+    upd.className = "muted-sm";
+    upd.textContent = `Updated ${new Date((p.updatedAt || Date.now() / 1000) * 1000).toLocaleString()}`;
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex; gap:6px; margin-top:8px;";
+
+    const openBtn = document.createElement("button");
+    openBtn.className = "btn-ink btn-xs";
+    openBtn.type = "button";
+    openBtn.textContent = "Open";
+    openBtn.addEventListener("click", () => selectAndOpenProject(p.id));
+
+    const safePid = encodeURIComponent(p.id);
+    const pdfLink = document.createElement("a");
+    pdfLink.className = "btn-outline btn-xs";
+    pdfLink.href = `/api/projects/${safePid}/pdf`;
+    pdfLink.target = "_blank";
+    pdfLink.rel = "noopener";
+    pdfLink.textContent = "PDF";
+
+    const zipLink = document.createElement("a");
+    zipLink.className = "btn-outline btn-xs";
+    zipLink.href = `/api/projects/${safePid}/export`;
+    zipLink.setAttribute("download", "");
+    zipLink.textContent = "ZIP";
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn-outline btn-xs";
+    delBtn.type = "button";
+    delBtn.style.marginLeft = "auto";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", async () => {
       if (!confirm(`Delete "${p.name}"?`)) return;
       await api(`/api/projects/${p.id}`, { method: "DELETE" });
       await refreshProjects();
@@ -98,6 +124,9 @@ function renderMyResumes() {
       }
       toast("Deleted resume", "ok");
     });
+
+    actions.append(openBtn, pdfLink, zipLink, delBtn);
+    card.append(title, upd, actions);
     grid.appendChild(card);
   }
 }
@@ -189,7 +218,16 @@ function renderModelPopover() {
     btn.type = "button";
     btn.className = `popover-item ${m === state.llm.model ? "active" : ""}`;
     const isBest = state.llm.provider === "nvidia" && m === "poolside/laguna-xs-2.1";
-    btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m}</span>${isBest ? '<span class="badge-ats">Best</span>' : ""}`;
+    const span = document.createElement("span");
+    span.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    span.textContent = m;
+    btn.appendChild(span);
+    if (isBest) {
+      const badge = document.createElement("span");
+      badge.className = "badge-ats";
+      badge.textContent = "Best";
+      btn.appendChild(badge);
+    }
     btn.addEventListener("click", () => {
       state.llm.model = m;
       localStorage.setItem("resume_studio_llm", JSON.stringify(state.llm));
@@ -234,7 +272,16 @@ function syncUserUi() {
       .join("")
       .slice(0, 2)
       .toUpperCase();
-    $("userAvatar").innerHTML = u.picture ? `<img src="${u.picture}" alt="${u.name}">` : initials;
+    const avatarEl = $("userAvatar");
+    avatarEl.textContent = "";
+    if (u.picture && /^https:\/\//i.test(u.picture)) {
+      const img = document.createElement("img");
+      img.src = u.picture;
+      img.alt = u.name || "User";
+      avatarEl.appendChild(img);
+    } else {
+      avatarEl.textContent = initials;
+    }
     $("userNameLabel").textContent = u.name;
     $("userSubLabel").textContent = u.provider === "google" ? `Google · ${u.email}` : u.email || "Local profile · Synced";
     $("wsNameLabel").textContent = `${u.name.split(" ")[0]}'s workspace`;
@@ -326,7 +373,16 @@ function bindEvents() {
     showTopView("workspace");
     switchWorkspacePanel("templates");
   });
-  $("btnBackLanding").addEventListener("click", () => showTopView("landing"));
+  $("btnBackLanding").addEventListener("click", () => {
+    if (window.location.pathname.startsWith("/studio")) {
+      window.location.href = "/";
+      return;
+    }
+    showTopView("landing");
+  });
+  $("btnExportPdf")?.addEventListener("click", () => {
+    window.rfolioTrack?.("pdf_export", { template: state.project?.templateSlug || "custom" });
+  });
 
   // Auth triggers
   const openAuth = () => {
@@ -414,8 +470,19 @@ function bindEvents() {
     for (const h of data.project.history || []) {
       const row = document.createElement("div");
       row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;";
-      row.innerHTML = `<div><strong>${h.reason}</strong><div class="muted-sm">${new Date(h.timestamp * 1000).toLocaleString()}</div></div><button class="btn-outline btn-xs" type="button">Restore</button>`;
-      row.querySelector("button").addEventListener("click", async () => {
+      const info = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = h.reason || "Snapshot";
+      const dt = document.createElement("div");
+      dt.className = "muted-sm";
+      dt.textContent = new Date(h.timestamp * 1000).toLocaleString();
+      info.append(strong, dt);
+      const restoreBtn = document.createElement("button");
+      restoreBtn.className = "btn-outline btn-xs";
+      restoreBtn.type = "button";
+      restoreBtn.textContent = "Restore";
+      row.append(info, restoreBtn);
+      restoreBtn.addEventListener("click", async () => {
         const res = await api(`/api/projects/${state.project.id}/revert`, {
           method: "POST",
           body: JSON.stringify({ snapshotId: h.id }),
@@ -575,19 +642,69 @@ async function boot() {
   renderLandingTemplateCards(selectAndOpenProject);
   state.projects = pdata.projects || [];
 
-  if (state.projects.length) {
-    await loadProject(state.projects[0].id);
-  } else if (state.templates.length) {
-    const created = await api("/api/projects", {
-      method: "POST",
-      body: JSON.stringify({ templateSlug: state.templates[0].slug, name: state.templates[0].name }),
-    });
-    await loadProject(created.project.id);
+  const params = new URLSearchParams(window.location.search);
+  const reqTemplate = params.get("template");
+  const reqImportUrl = params.get("importUrl");
+  const reqAction = params.get("action");
+  const reqPanel = params.get("panel");
+  const inStudioRoute = window.location.pathname.startsWith("/studio");
+
+  if (reqTemplate) {
+    try {
+      const created = await api("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({ templateSlug: reqTemplate }),
+      });
+      await refreshProjects();
+      await loadProject(created.project.id);
+      if (created.compile) applyCompileResult(created.compile);
+      toast(`Started template: ${created.project.name}`, "ok");
+    } catch (err) {
+      toast(err.message, "err");
+    }
+  } else if (reqImportUrl) {
+    try {
+      toast("Importing community LaTeX template...", "ok");
+      const imported = await api("/api/overleaf/import", {
+        method: "POST",
+        body: JSON.stringify({ url: reqImportUrl }),
+      });
+      await refreshProjects();
+      await selectAndOpenProject(imported.project.id, imported.compile);
+      toast(`Imported ${imported.project.name}`, "ok");
+    } catch (err) {
+      toast(err.message, "err");
+    }
   }
 
-  // Respect last view or show Landing page on first visit
-  const lastView = localStorage.getItem("rfolio_last_view") || "landing";
-  showTopView(lastView);
+  if (!state.project) {
+    if (state.projects.length) {
+      await loadProject(state.projects[0].id);
+    } else if (state.templates.length) {
+      const created = await api("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({ templateSlug: state.templates[0].slug, name: state.templates[0].name }),
+      });
+      await loadProject(created.project.id);
+    }
+  }
+
+  if (inStudioRoute || reqTemplate || reqImportUrl || reqAction || reqPanel) {
+    showTopView("workspace");
+    if (reqPanel === "templates") {
+      switchWorkspacePanel("templates");
+    } else if (reqAction === "upload") {
+      switchWorkspacePanel("editor");
+      const upBtn = $("btnUploadResume");
+      if (upBtn) {
+        upBtn.focus();
+        toast("Click 'Upload Resume' in AI Copilot to parse your PDF, DOCX, TXT, or TEX file.", "ok");
+      }
+    }
+  } else {
+    const lastView = localStorage.getItem("rfolio_last_view") || "landing";
+    showTopView(lastView);
+  }
 }
 
 boot().catch((err) => toast("Startup error: " + err.message, "err"));

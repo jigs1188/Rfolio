@@ -1,4 +1,5 @@
 config.local.json
+.rfolio_secret
 .env
 .env.*
 workspaces/

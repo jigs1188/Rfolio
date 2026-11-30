@@ -10,6 +10,8 @@ from typing import Any
 
 import requests
 
+from security import validate_outbound_url
+
 CONFIG_LOCAL_PATH = Path(__file__).resolve().parent / "config.local.json"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NVIDIA_VERIFIED_MODELS = [
@@ -198,7 +200,9 @@ def _normalize_openai_base_url(base_url: str, default_url: str) -> str:
             url = url[: -len(suffix)]
     if url in ("https://integrate.api.nvidia.com", "https://api.openai.com"):
         url += "/v1"
-    return url.rstrip("/")
+    url = url.rstrip("/")
+    validate_outbound_url(url, allow_local=True)
+    return url
 
 
 def _resolve_api_key(provider_norm: str, api_key: str) -> str:

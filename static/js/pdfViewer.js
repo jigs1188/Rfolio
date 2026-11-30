@@ -7,6 +7,8 @@ let currentPage = 1;
 let zoomMode = "fit"; // "fit" or numeric scale (e.g., 1.0, 1.25)
 let lastPdfUrl = "";
 let syncTexHandler = null;
+let renderSeq = 0;
+let activeLoadingTask = null;
 const pageTextCache = {}; // pageNum -> { pageHeight, items: [{ str, x, yTop, w, h }] }
 
 function ensurePdfJsWorker() {
@@ -100,15 +102,17 @@ async function handleCanvasDblClick(e, pageNum, scale, card) {
   }
 }
 
-async function renderAllPages() {
+async function renderAllPages(seq = ++renderSeq) {
   const container = $("pdfPagesContainer");
-  container.innerHTML = "";
+  container.textContent = "";
   if (!pdfDoc) return;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+    if (seq !== renderSeq) return;
     const page = await pdfDoc.getPage(pageNum);
+    if (seq !== renderSeq) return;
     const unscaled = page.getViewport({ scale: 1.0 });
     const scale = getEffectiveScale(unscaled.width);
     const viewport = page.getViewport({ scale });
@@ -116,6 +120,7 @@ async function renderAllPages() {
     // Cache unscaled PDF-point text boxes for accurate double-click matching
     if (!pageTextCache[pageNum]) {
       const tc = await page.getTextContent();
+      if (seq !== renderSeq) return;
       const items = tc.items.map((it) => {
         const tx = it.transform; // [a, b, c, d, x, y_bottom]
         const h = Math.max(8, Math.hypot(tx[2], tx[3]) || it.height || 10);
@@ -125,6 +130,7 @@ async function renderAllPages() {
       pageTextCache[pageNum] = { pageHeight: unscaled.height, items };
     }
 
+    if (seq !== renderSeq) return;
     const card = document.createElement("div");
     card.className = "pdf-page-card";
     card.dataset.page = String(pageNum);
@@ -142,16 +148,26 @@ async function renderAllPages() {
     container.appendChild(card);
 
     await page.render({ canvasContext: ctx, viewport }).promise;
+    if (seq !== renderSeq) return;
   }
   updateControls();
 }
 
 export async function renderPdfFromUrl(url) {
+  const seq = ++renderSeq;
+  if (activeLoadingTask) {
+    try {
+      activeLoadingTask.destroy();
+    } catch {
+      /* ignore */
+    }
+    activeLoadingTask = null;
+  }
   setPdfLoading(false);
   Object.keys(pageTextCache).forEach((k) => delete pageTextCache[k]);
   if (!url) {
     pdfDoc = null;
-    $("pdfPagesContainer").innerHTML = "";
+    $("pdfPagesContainer").textContent = "";
     $("pdfPagesContainer").style.display = "none";
     $("pdfIframeFallback").style.display = "none";
     $("pdfEmptyState").style.display = "block";
@@ -174,10 +190,22 @@ export async function renderPdfFromUrl(url) {
     $("pdfIframeFallback").style.display = "none";
     $("pdfPagesContainer").style.display = "flex";
     const loadingTask = window.pdfjsLib.getDocument({ url });
-    pdfDoc = await loadingTask.promise;
+    activeLoadingTask = loadingTask;
+    const loadedDoc = await loadingTask.promise;
+    if (seq !== renderSeq) {
+      try {
+        loadedDoc.destroy?.();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    pdfDoc = loadedDoc;
+    activeLoadingTask = null;
     currentPage = Math.min(currentPage, pdfDoc.numPages) || 1;
-    await renderAllPages();
+    await renderAllPages(seq);
   } catch {
+    if (seq !== renderSeq) return;
     $("pdfPagesContainer").style.display = "none";
     $("pdfIframeFallback").style.display = "block";
     $("pdfIframeFallback").src = url;

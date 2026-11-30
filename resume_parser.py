@@ -30,6 +30,9 @@ def _extract_docx_text(raw_bytes: bytes) -> str:
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
         if "word/document.xml" not in zf.namelist():
             raise ValueError("Invalid .docx archive: missing word/document.xml")
+        info = zf.getinfo("word/document.xml")
+        if info.file_size > 10 * 1024 * 1024:
+            raise ValueError(".docx content exceeds maximum allowed size")
         xml_bytes = zf.read("word/document.xml")
     root = ET.fromstring(xml_bytes)
     paragraphs: list[str] = []
@@ -45,7 +48,11 @@ def _extract_docx_text(raw_bytes: bytes) -> str:
 def parse_resume_upload(filename: str, data_base64: str) -> dict[str, object]:
     """Decode base64 file bytes and extract readable resume text."""
     ext = Path(filename).suffix.lower()
+    if len(data_base64) > 14 * 1024 * 1024:
+        raise ValueError("Uploaded resume exceeds maximum allowed size (10 MB).")
     raw_bytes = base64.b64decode(data_base64)
+    if len(raw_bytes) > 10 * 1024 * 1024:
+        raise ValueError("Uploaded resume exceeds maximum allowed size (10 MB).")
 
     if ext == ".pdf":
         text = _extract_pdf_text(raw_bytes)

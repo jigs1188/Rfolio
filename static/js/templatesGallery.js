@@ -1,7 +1,7 @@
 /** Editorial Resume Template Gallery (matching Image #3) + Landing preview cards. */
 
 import { $, api, state, toast } from "./api.js";
-import { renderThumbnailCanvas } from "./pdfViewer.js";
+import { renderThumbnailCanvas } from "./pdfViewer.js?v=2";
 
 let activeCategory = "All";
 let olPage = 0;
@@ -9,44 +9,78 @@ let olTotalPages = 1;
 let previewedTemplate = null;
 const TINTS = ["blush", "sage", "lavender"];
 
+const isSafeHttpUrl = (val) => typeof val === "string" && /^https?:\/\//i.test(val.trim());
+
+function buildThumbNode(t, tint) {
+  const wrap = document.createElement("div");
+  wrap.className = `tpl-thumb ${tint}`;
+  if (t.hasPreviewPdf) {
+    const canvas = document.createElement("canvas");
+    wrap.appendChild(canvas);
+    renderThumbnailCanvas(`/api/templates/${encodeURIComponent(t.slug)}/pdf`, canvas);
+  } else if (isSafeHttpUrl(t.previewImage)) {
+    const img = document.createElement("img");
+    img.src = t.previewImage;
+    img.alt = t.name || "Resume template";
+    wrap.appendChild(img);
+  } else {
+    const ph = document.createElement("span");
+    ph.className = "muted-sm";
+    ph.textContent = "LaTeX";
+    wrap.appendChild(ph);
+  }
+  return wrap;
+}
+
 export function renderLandingTemplateCards(onSelectProject) {
   const host = $("landTemplateCards");
   if (!host) return;
-  host.innerHTML = "";
+  host.textContent = "";
   const picks = state.templates.slice(0, 3);
   picks.forEach((t, idx) => {
     const tint = TINTS[idx % TINTS.length];
     const card = document.createElement("div");
     card.className = "tpl-card";
-    card.innerHTML = `
-      <div class="tpl-thumb ${tint}">
-        ${t.hasPreviewPdf ? `<canvas></canvas>` : t.previewImage ? `<img src="${t.previewImage}" alt="${t.name}">` : ""}
-      </div>
-      <div class="tpl-info">
-        <div class="tpl-title">${t.name}</div>
-        <div class="tpl-desc">${t.description || t.category || "LaTeX template"}</div>
-        <div class="tpl-actions">
-          <span class="badge-ats">${t.atsFriendly ? "ATS READY" : "MODERN CV"}</span>
-          <button class="btn-link" type="button">Use template →</button>
-        </div>
-      </div>
-    `;
-    const canvas = card.querySelector("canvas");
-    if (canvas && t.hasPreviewPdf) renderThumbnailCanvas(`/api/templates/${t.slug}/pdf`, canvas);
-    card.querySelector("button").addEventListener("click", () => applyCuratedTemplate(t, onSelectProject));
+
+    const info = document.createElement("div");
+    info.className = "tpl-info";
+    const titleEl = document.createElement("div");
+    titleEl.className = "tpl-title";
+    titleEl.textContent = t.name || "Template";
+    const descEl = document.createElement("div");
+    descEl.className = "tpl-desc";
+    descEl.textContent = t.description || t.category || "LaTeX template";
+
+    const actions = document.createElement("div");
+    actions.className = "tpl-actions";
+    const badge = document.createElement("span");
+    badge.className = "badge-ats";
+    badge.textContent = t.atsFriendly ? "ATS READY" : "MODERN CV";
+    const useBtn = document.createElement("button");
+    useBtn.className = "btn-link";
+    useBtn.type = "button";
+    useBtn.textContent = "Use template →";
+    useBtn.addEventListener("click", () => applyCuratedTemplate(t, onSelectProject));
+
+    actions.append(badge, useBtn);
+    info.append(titleEl, descEl, actions);
+    card.append(buildThumbNode(t, tint), info);
     host.appendChild(card);
   });
 }
 
 export function renderCuratedTemplates(onSelectProject) {
   const grid = $("curatedGrid");
-  grid.innerHTML = "";
+  grid.textContent = "";
   const filtered = state.templates.filter(
     (t) => activeCategory === "All" || (t.category || "Software Engineer") === activeCategory
   );
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="muted-sm">No templates in this category.</div>`;
+    const empty = document.createElement("div");
+    empty.className = "muted-sm";
+    empty.textContent = "No templates in this category.";
+    grid.appendChild(empty);
     return;
   }
 
@@ -54,37 +88,48 @@ export function renderCuratedTemplates(onSelectProject) {
     const tint = TINTS[idx % TINTS.length];
     const card = document.createElement("div");
     card.className = "tpl-card";
-    card.innerHTML = `
-      <div class="tpl-thumb ${tint}">
-        ${t.hasPreviewPdf ? `<canvas></canvas>` : t.previewImage ? `<img src="${t.previewImage}" alt="${t.name}">` : `<span class="muted-sm">LaTeX</span>`}
-      </div>
-      <div class="tpl-info">
-        <div class="tpl-title">${t.name}</div>
-        <div class="tpl-desc">${t.description || `Class: ${t.documentClass || "article"}`}</div>
-        <div class="tpl-actions">
-          <span class="badge-ats">${t.atsFriendly ? "ATS READY" : "TWO-COLUMN"}</span>
-          <div style="display:flex; gap:6px;">
-            <button class="btn-outline btn-xs" data-act="preview" type="button">Preview</button>
-            <button class="btn-ink btn-xs" data-act="apply" type="button">Use</button>
-          </div>
-        </div>
-      </div>
-    `;
 
-    const canvas = card.querySelector("canvas");
-    if (canvas && t.hasPreviewPdf) {
-      renderThumbnailCanvas(`/api/templates/${t.slug}/pdf`, canvas);
-    }
+    const info = document.createElement("div");
+    info.className = "tpl-info";
+    const titleEl = document.createElement("div");
+    titleEl.className = "tpl-title";
+    titleEl.textContent = t.name || "Template";
+    const descEl = document.createElement("div");
+    descEl.className = "tpl-desc";
+    descEl.textContent = t.description || `Class: ${t.documentClass || "article"}`;
 
-    card.querySelector('[data-act="preview"]').addEventListener("click", () => {
+    const actions = document.createElement("div");
+    actions.className = "tpl-actions";
+    const badge = document.createElement("span");
+    badge.className = "badge-ats";
+    badge.textContent = t.atsFriendly ? "ATS READY" : "TWO-COLUMN";
+
+    const btnGroup = document.createElement("div");
+    btnGroup.style.cssText = "display:flex; gap:6px;";
+    const prevBtn = document.createElement("button");
+    prevBtn.className = "btn-outline btn-xs";
+    prevBtn.type = "button";
+    prevBtn.textContent = "Preview";
+    prevBtn.addEventListener("click", () => {
       previewedTemplate = { kind: "curated", template: t };
       $("tplPreviewTitle").textContent = t.name;
       $("tplPreviewMeta").textContent = `${t.category || "Resume"} · ${t.atsFriendly ? "ATS-Ready" : "Visual Layout"}`;
-      $("tplPreviewFrame").src = t.hasPreviewPdf ? `/api/templates/${t.slug}/pdf` : t.pdfUrl || "";
+      $("tplPreviewFrame").src = t.hasPreviewPdf
+        ? `/api/templates/${encodeURIComponent(t.slug)}/pdf`
+        : isSafeHttpUrl(t.pdfUrl) ? t.pdfUrl : "about:blank";
       $("tplPreviewModal").classList.add("open");
     });
 
-    card.querySelector('[data-act="apply"]').addEventListener("click", () => applyCuratedTemplate(t, onSelectProject));
+    const applyBtn = document.createElement("button");
+    applyBtn.className = "btn-ink btn-xs";
+    applyBtn.type = "button";
+    applyBtn.textContent = "Use";
+    applyBtn.addEventListener("click", () => applyCuratedTemplate(t, onSelectProject));
+
+    btnGroup.append(prevBtn, applyBtn);
+    actions.append(badge, btnGroup);
+    info.append(titleEl, descEl, actions);
+    card.append(buildThumbNode(t, tint), info);
     grid.appendChild(card);
   });
 }
@@ -113,18 +158,50 @@ async function searchCommunity(page = 0, onSelectProject) {
       const tint = TINTS[idx % TINTS.length];
       const card = document.createElement("div");
       card.className = "tpl-card";
-      card.innerHTML = `
-        <div class="tpl-thumb ${tint}">${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.title}">` : `<span class="muted-sm">LaTeX CV</span>`}</div>
-        <div class="tpl-info">
-          <div class="tpl-title">${item.title}</div>
-          <div class="tpl-desc">By ${item.author}</div>
-          <div class="tpl-actions">
-            <a class="btn-outline btn-xs" href="${item.pdfUrl}" target="_blank">Preview</a>
-            <button class="btn-ink btn-xs" type="button">Import &amp; Use</button>
-          </div>
-        </div>
-      `;
-      card.querySelector("button").addEventListener("click", async (e) => {
+
+      const thumb = document.createElement("div");
+      thumb.className = `tpl-thumb ${tint}`;
+      if (isSafeHttpUrl(item.imageUrl)) {
+        const img = document.createElement("img");
+        img.src = item.imageUrl;
+        img.alt = item.title || "Resume template";
+        thumb.appendChild(img);
+      } else {
+        const ph = document.createElement("span");
+        ph.className = "muted-sm";
+        ph.textContent = "LaTeX CV";
+        thumb.appendChild(ph);
+      }
+
+      const info = document.createElement("div");
+      info.className = "tpl-info";
+      const titleEl = document.createElement("div");
+      titleEl.className = "tpl-title";
+      titleEl.textContent = item.title || "Untitled Template";
+      const descEl = document.createElement("div");
+      descEl.className = "tpl-desc";
+      descEl.textContent = `By ${item.author || "Contributor"}`;
+
+      const actions = document.createElement("div");
+      actions.className = "tpl-actions";
+      if (isSafeHttpUrl(item.pdfUrl)) {
+        const prevLink = document.createElement("a");
+        prevLink.className = "btn-outline btn-xs";
+        prevLink.href = item.pdfUrl;
+        prevLink.target = "_blank";
+        prevLink.rel = "noopener noreferrer";
+        prevLink.textContent = "Preview";
+        actions.appendChild(prevLink);
+      }
+      const importBtn = document.createElement("button");
+      importBtn.className = "btn-ink btn-xs";
+      importBtn.type = "button";
+      importBtn.textContent = "Import & Use";
+      actions.appendChild(importBtn);
+
+      info.append(titleEl, descEl, actions);
+      card.append(thumb, info);
+      importBtn.addEventListener("click", async (e) => {
         e.target.disabled = true;
         e.target.textContent = "Importing...";
         try {

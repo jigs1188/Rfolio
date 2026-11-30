@@ -10,6 +10,8 @@ from typing import Any
 
 import requests
 
+from security import validate_outbound_url
+
 ALGOLIA_APP_ID = "SK53GL4JLY"
 ALGOLIA_API_KEY = "9ac63d917afab223adbd2cd09ad0eb17"
 ALGOLIA_URL = f"https://{ALGOLIA_APP_ID}-dsn.algolia.net/1/indexes/gallery-production/query"
@@ -93,11 +95,15 @@ def _find_matching_cls(doc_class: str, cls_library_dir: Path) -> dict[str, str]:
 
 def import_overleaf_template(url: str, cls_library_dir: Path) -> dict[str, Any]:
     """Fetch a public Overleaf template page and extract its LaTeX source & metadata."""
-    clean_url = url.strip()
-    if not clean_url.startswith("https://www.overleaf.com/"):
+    clean_url = validate_outbound_url(url.strip(), allow_local=False, allowed_hosts={"www.overleaf.com", "overleaf.com"})
+    if not clean_url.startswith(("https://www.overleaf.com/", "https://overleaf.com/")):
         raise ValueError("URL must start with https://www.overleaf.com/")
 
-    resp = requests.get(clean_url, headers=HEADERS, timeout=20)
+    resp = requests.get(clean_url, headers=HEADERS, timeout=20, allow_redirects=False)
+    if 300 <= resp.status_code < 400 and resp.headers.get("Location"):
+        redir = urllib.parse.urljoin(clean_url, resp.headers["Location"])
+        validate_outbound_url(redir, allow_local=False, allowed_hosts={"www.overleaf.com", "overleaf.com"})
+        resp = requests.get(redir, headers=HEADERS, timeout=20, allow_redirects=False)
     resp.raise_for_status()
     raw = resp.text
 

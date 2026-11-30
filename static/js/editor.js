@@ -1,7 +1,7 @@
 /** LaTeX CodeMirror editor, mode switching (Preview/Code/Split), SyncTeX jump & compilation. */
 
 import { $, api, arrayBufferToBase64, state, toast } from "./api.js";
-import { renderPdfFromUrl, setCompileErrorBanner, setPdfLoading } from "./pdfViewer.js";
+import { renderPdfFromUrl, setCompileErrorBanner, setPdfLoading } from "./pdfViewer.js?v=2";
 
 let cm = null;
 let fallbackTa = null;
@@ -205,6 +205,289 @@ function toggleLatexComment(editor) {
   });
 }
 
+function wrapLatexSelection(before, after = "", placeholder = "") {
+  if (cm) {
+    const sel = cm.getSelection();
+    const inner = sel || placeholder;
+    const from = cm.getCursor("from");
+    cm.replaceSelection(`${before}${inner}${after}`, "around");
+    // Keep inner content selected so developer can stack styles cleanly (e.g. bold + italic)
+    const startCh = before.includes("\n") ? cm.getCursor("from").ch : from.ch + before.length;
+    if (!before.includes("\n")) {
+      cm.setSelection({ line: from.line, ch: startCh }, { line: from.line, ch: startCh + inner.length });
+    }
+    cm.focus();
+    return;
+  }
+  if (fallbackTa) {
+    const s = fallbackTa.selectionStart;
+    const e = fallbackTa.selectionEnd;
+    const val = fallbackTa.value;
+    const inner = val.slice(s, e) || placeholder;
+    fallbackTa.value = val.slice(0, s) + before + inner + after + val.slice(e);
+    fallbackTa.selectionStart = s + before.length;
+    fallbackTa.selectionEnd = s + before.length + inner.length;
+    fallbackTa.focus();
+    onEditorChange();
+  }
+}
+
+function insertLatexSnippet(snippet) {
+  if (cm) {
+    cm.replaceSelection(snippet, "end");
+    cm.focus();
+    return;
+  }
+  if (fallbackTa) {
+    const s = fallbackTa.selectionStart;
+    const e = fallbackTa.selectionEnd;
+    fallbackTa.value = fallbackTa.value.slice(0, s) + snippet + fallbackTa.value.slice(e);
+    fallbackTa.selectionStart = fallbackTa.selectionEnd = s + snippet.length;
+    fallbackTa.focus();
+    onEditorChange();
+  }
+}
+
+function wrapSelectionAsList(envName) {
+  const raw = cm ? cm.getSelection() : (fallbackTa ? fallbackTa.value.slice(fallbackTa.selectionStart, fallbackTa.selectionEnd) : "");
+  const lines = raw
+    ? raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+    : ["First achievement with measurable impact", "Second key highlight"];
+  const items = lines.map((l) => (l.startsWith("\\item") ? `  ${l}` : `  \\item ${l}`)).join("\n");
+  const block = `\\begin{${envName}}\n${items}\n\\end{${envName}}`;
+  insertLatexSnippet(block);
+}
+
+function initLatexToolbar() {
+  const tb = $("latexToolbar");
+  if (!tb) return;
+
+  const SIZES = [
+    { label: "Tiny", code: "\\tiny", before: "{\\tiny ", after: "}", ph: "text" },
+    { label: "Footnote", code: "\\footnotesize", before: "{\\footnotesize ", after: "}", ph: "text" },
+    { label: "Small", code: "\\small", before: "{\\small ", after: "}", ph: "text" },
+    { label: "Normal", code: "\\normalsize", before: "{\\normalsize ", after: "}", ph: "text" },
+    { label: "Large", code: "\\large", before: "{\\large ", after: "}", ph: "Heading" },
+    { label: "Larger", code: "\\Large", before: "{\\Large ", after: "}", ph: "Heading" },
+    { label: "Huge", code: "\\LARGE", before: "{\\LARGE ", after: "}", ph: "Title" },
+  ];
+
+  const COLORS = [
+    { label: "Charcoal", hex: "#1C1B18", code: "\\color{black}" },
+    { label: "Navy Blue", hex: "#1E3A5F", code: "blue" },
+    { label: "Terra Accent", hex: "#BC4B2F", code: "red" },
+    { label: "Forest Sage", hex: "#3E5C45", code: "teal" },
+    { label: "Slate Muted", hex: "#5A574F", code: "gray" },
+  ];
+
+  const SHAPES = [
+    { sym: "•", label: "Bullet", tex: "$\\bullet$ " },
+    { sym: "◦", label: "Circle", tex: "$\\circ$ " },
+    { sym: "◇", label: "Diamond", tex: "$\\diamond$ " },
+    { sym: "□", label: "Box", tex: "\\fbox{\\phantom{\\rule{0.35em}{0.35em}}} " },
+    { sym: "■", label: "Solid Box", tex: "\\rule{0.55em}{0.55em} " },
+    { sym: "★", label: "Star", tex: "$\\star$ " },
+    { sym: "→", label: "Arrow", tex: "$\\rightarrow$ " },
+    { sym: "⇒", label: "Double", tex: "$\\Rightarrow$ " },
+    { sym: "·", label: "Mid-dot", tex: "$\\cdot$ " },
+    { sym: "|", label: "Pipe", tex: "\\ |\\ " },
+    { sym: "—", label: "Em-dash", tex: "---" },
+    { sym: "†", label: "Dagger", tex: "$\\dagger$" },
+  ];
+
+  const SNIPPETS = [
+    { label: "Section Heading", code: "\\section{}", wrap: ["\\section{", "}", "EXPERIENCE"] },
+    { label: "Subsection", code: "\\subsection{}", wrap: ["\\subsection{", "}", "Role Title"] },
+    { label: "Horizontal Rule Line", code: "\\hrule", snip: "\n\\vspace{4pt}\n\\hrule\n\\vspace{4pt}\n" },
+    { label: "Left & Right Split Row", code: "\\hfill", snip: "\\textbf{Title or Organization} \\hfill Dates \\\\\n" },
+    { label: "Email Link", code: "mailto:", snip: "\\href{mailto:you@example.com}{you@example.com}" },
+    { label: "Vertical Space (6pt)", code: "\\vspace{6pt}", snip: "\\vspace{6pt}\n" },
+    { label: "Line Break", code: "\\\\", snip: " \\\\\n" },
+    { label: "Page Break", code: "\\newpage", snip: "\n\\newpage\n" },
+  ];
+
+  const closeMenus = () => {
+    tb.querySelectorAll(".lt-popover").forEach((m) => {
+      m.classList.remove("open");
+      m.style.display = "none";
+    });
+    tb.querySelectorAll(".lt-drop-btn.open").forEach((b) => b.classList.remove("open"));
+  };
+
+  const addSectionLabel = (menu, labelText) => {
+    const lbl = document.createElement("div");
+    lbl.className = "lt-pop-section";
+    lbl.textContent = labelText;
+    menu.appendChild(lbl);
+  };
+
+  const fontMenu = $("ltMenuFont");
+  addSectionLabel(fontMenu, "Font Size");
+  SIZES.forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lt-popover-item";
+    const lbl = document.createElement("span");
+    lbl.textContent = s.label;
+    const cd = document.createElement("code");
+    cd.textContent = s.code;
+    b.append(lbl, cd);
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      closeMenus();
+      wrapLatexSelection(s.before, s.after, s.ph);
+    });
+    fontMenu.appendChild(b);
+  });
+
+  const divLine = document.createElement("div");
+  divLine.className = "lt-pop-divider";
+  fontMenu.appendChild(divLine);
+  addSectionLabel(fontMenu, "Text Color");
+  COLORS.forEach((c) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lt-popover-item";
+    const left = document.createElement("span");
+    left.style.cssText = "display:inline-flex;align-items:center;gap:7px;";
+    const dot = document.createElement("span");
+    dot.className = "lt-color-dot";
+    dot.style.background = c.hex;
+    const lbl = document.createElement("span");
+    lbl.textContent = c.label;
+    left.append(dot, lbl);
+    const cd = document.createElement("code");
+    cd.textContent = c.code;
+    b.append(left, cd);
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      closeMenus();
+      if (c.code.startsWith("\\color")) {
+        wrapLatexSelection("{\\color{black} ", "}", "text");
+      } else {
+        wrapLatexSelection(`\\textcolor{${c.code}}{`, "}", "accent text");
+      }
+    });
+    fontMenu.appendChild(b);
+  });
+
+  const listsMenu = $("ltMenuLists");
+  addSectionLabel(listsMenu, "Lists & Bullets");
+  [
+    { label: "Bullet List", code: "itemize", fn: () => wrapSelectionAsList("itemize") },
+    { label: "Numbered List", code: "enumerate", fn: () => wrapSelectionAsList("enumerate") },
+    { label: "Insert Bullet Item", code: "\\item", fn: () => insertLatexSnippet("\\item ") },
+  ].forEach((entry) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lt-popover-item";
+    const lbl = document.createElement("span");
+    lbl.textContent = entry.label;
+    const cd = document.createElement("code");
+    cd.textContent = entry.code;
+    b.append(lbl, cd);
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      closeMenus();
+      entry.fn();
+    });
+    listsMenu.appendChild(b);
+  });
+
+  const shapeMenu = $("ltMenuShapes");
+  const shapeGrid = document.createElement("div");
+  shapeGrid.className = "lt-grid";
+  SHAPES.forEach((sh) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lt-sym-btn";
+    b.title = `${sh.label} (${sh.tex.trim()})`;
+    const sym = document.createElement("strong");
+    sym.textContent = sh.sym;
+    const lbl = document.createElement("span");
+    lbl.textContent = sh.label;
+    b.append(sym, lbl);
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      closeMenus();
+      insertLatexSnippet(sh.tex);
+    });
+    shapeGrid.appendChild(b);
+  });
+  shapeMenu.appendChild(shapeGrid);
+
+  const layoutMenu = $("ltMenuLayout");
+  SNIPPETS.forEach((sn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lt-popover-item";
+    const lbl = document.createElement("span");
+    lbl.textContent = sn.label;
+    const cd = document.createElement("code");
+    cd.textContent = sn.code;
+    b.append(lbl, cd);
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      closeMenus();
+      if (sn.wrap) {
+        wrapLatexSelection(sn.wrap[0], sn.wrap[1], sn.wrap[2]);
+      } else {
+        insertLatexSnippet(sn.snip);
+      }
+    });
+    layoutMenu.appendChild(b);
+  });
+
+  tb.querySelectorAll("[data-lt-wrap]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", () => {
+      closeMenus();
+      wrapLatexSelection(btn.dataset.ltWrap, btn.dataset.ltAfter || "}", btn.dataset.ltPh || "text");
+    });
+  });
+
+  tb.querySelectorAll("[data-lt-snip]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", () => {
+      closeMenus();
+      insertLatexSnippet(btn.dataset.ltSnip);
+    });
+  });
+
+  tb.querySelectorAll("[data-lt-action]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", () => {
+      closeMenus();
+      const act = btn.dataset.ltAction;
+      if (act === "bullet-list") wrapSelectionAsList("itemize");
+      else if (act === "enum-list") wrapSelectionAsList("enumerate");
+      else if (act === "comment" && cm) {
+        toggleLatexComment(cm);
+        cm.focus();
+      }
+    });
+  });
+
+  tb.querySelectorAll(".lt-drop-btn").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const target = $(btn.dataset.ltMenu);
+      const opening = !target.classList.contains("open");
+      closeMenus();
+      if (opening) {
+        target.classList.add("open");
+        target.style.display = "flex";
+        btn.classList.add("open");
+      }
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!tb.contains(e.target)) closeMenus();
+  });
+}
+
 export function initEditor() {
   const host = $("editorHost");
   if (window.CodeMirror) {
@@ -216,6 +499,12 @@ export function initEditor() {
       extraKeys: {
         "Ctrl-S": () => compileNow(),
         "Cmd-S": () => compileNow(),
+        "Ctrl-B": () => wrapLatexSelection("\\textbf{", "}", "Bold text"),
+        "Cmd-B": () => wrapLatexSelection("\\textbf{", "}", "Bold text"),
+        "Ctrl-I": () => wrapLatexSelection("\\textit{", "}", "Italic text"),
+        "Cmd-I": () => wrapLatexSelection("\\textit{", "}", "Italic text"),
+        "Ctrl-U": () => wrapLatexSelection("\\underline{", "}", "Underlined text"),
+        "Cmd-U": () => wrapLatexSelection("\\underline{", "}", "Underlined text"),
         "Ctrl-/": (ed) => toggleLatexComment(ed),
         "Cmd-/": (ed) => toggleLatexComment(ed),
       },
@@ -318,6 +607,7 @@ export function initEditor() {
   $("btnViewLogsBanner").addEventListener("click", () => $("logsDrawer").classList.remove("collapsed"));
   $("btnCloseLogs").addEventListener("click", () => $("logsDrawer").classList.add("collapsed"));
   $("btnCompile").addEventListener("click", () => compileNow());
+  initLatexToolbar();
 }
 
 export function refreshCodeMirror() {

@@ -8,5 +8,6 @@ __pycache__
 vendor
 bin
 config.local.json
+.rfolio_secret
 .env
 .env.*

@@ -1,7 +1,7 @@
 /** AI Copilot panel: context card, resume upload + Q&A, chat history & account context sync. */
 
 import { $, api, arrayBufferToBase64, state, toast } from "./api.js";
-import { applyCompileResult, selectFile } from "./editor.js";
+import { applyCompileResult, selectFile } from "./editor.js?v=4";
 
 function storageKey(pid) {
   return `resume_studio_chats_${pid}`;
@@ -321,6 +321,7 @@ export async function runAiEdit(mode, customInstruction) {
       text: res.summary || "Updated resume template.",
     });
     if (res.compile) applyCompileResult(res.compile);
+    window.rfolioTrack?.("ai_edit", { mode: mode || "edit" });
     if (!customInstruction) {
       $("aiInstruction").value = "";
       saveDraftLocal();
@@ -366,6 +367,7 @@ export function initCopilot() {
       saveDraftLocal();
       syncContextToAccount();
       toast(`Extracted ${res.charCount.toLocaleString()} chars`, "ok");
+      window.rfolioTrack?.("resume_upload", { ext: (file.name.split(".").pop() || "unknown").toLowerCase() });
       await analyzeUploadedResume();
     } catch (err) {
       toast(err.message, "err");

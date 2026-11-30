@@ -12,6 +12,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from security import ALLOWED_SOURCE_EXTS, safe_rel_path, validate_latex_source
+
 # SyncTeX scaled points per PDF point (72.27 TeX pt/in vs 72 PDF bp/in; 65536 sp/TeX pt)
 SP_PER_PDF_PT = 65781.76
 
@@ -274,11 +276,11 @@ def compile_project(
     with tempfile.TemporaryDirectory(prefix="ol_build_") as tmpdir:
         tmp = Path(tmpdir)
         for rel_path, content in files.items():
-            # Prevent directory traversal outside tmpdir
-            safe_rel = Path(rel_path.lstrip("/"))
-            if ".." in safe_rel.parts:
+            try:
+                target = safe_rel_path(tmp, rel_path)
+            except ValueError:
                 continue
-            target = tmp / safe_rel
+            validate_latex_source(content, rel_path)
             target.parent.mkdir(parents=True, exist_ok=True)
             write_content = content
             # Tectonic runs XeTeX; guard pdfTeX-only primitives common in Overleaf resume templates
@@ -290,7 +292,7 @@ def compile_project(
         if kind == "tectonic":
             cmd = [binary, "-X", "compile", str(main_path), "--synctex", "--outdir", str(tmp)]
         else:
-            cmd = [binary, "-interaction=nonstopmode", "-halt-on-error", "-synctex=1", "-output-directory", str(tmp), str(main_path)]
+            cmd = [binary, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "-synctex=1", "-output-directory", str(tmp), str(main_path)]
 
         try:
             proc = subprocess.run(

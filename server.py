@@ -35,7 +35,7 @@ from llm_engine import (
     run_ai_resume_edit,
     test_provider_connection,
 )
-from overleaf_client import import_overleaf_template, search_overleaf_cv_templates
+from overleaf_client import fetch_overleaf_preview_pdf, import_overleaf_template, search_overleaf_cv_templates
 from resume_parser import parse_resume_upload
 from security import (
     ALLOWED_SOURCE_EXTS,
@@ -468,6 +468,21 @@ class StudioHandler(BaseHTTPRequestHandler):
                 tag = qs.get("tag", ["cv"])[0]
                 data = search_overleaf_cv_templates(query=q, page=page, tag_filter=tag)
                 self._send_json(HTTPStatus.OK, data)
+                return
+
+            if path == "/api/overleaf/pdf":
+                if not check_rate_limit(self._client_ip(), "ol_pdf", 120, 60):
+                    self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "Too many preview requests."})
+                    return
+                pdf_url = qs.get("url", [""])[0]
+                raw_pdf = fetch_overleaf_preview_pdf(pdf_url)
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    "application/pdf",
+                    raw_pdf,
+                    {"Content-Disposition": 'inline; filename="template-preview.pdf"'},
+                    cache_control="public, max-age=86400",
+                )
                 return
 
             if path == "/api/projects":

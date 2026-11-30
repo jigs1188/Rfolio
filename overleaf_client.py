@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import html
 import re
+import threading
 import urllib.parse
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
 import requests
 
 from security import validate_outbound_url
+
+_PDF_PREVIEW_CACHE: OrderedDict[str, bytes] = OrderedDict()
+_PDF_CACHE_LOCK = threading.Lock()
 
 ALGOLIA_APP_ID = "SK53GL4JLY"
 ALGOLIA_API_KEY = "9ac63d917afab223adbd2cd09ad0eb17"
@@ -60,6 +65,9 @@ def search_overleaf_cv_templates(
         url = hit.get("url") or ""
         if url.startswith("/"):
             url = "https://www.overleaf.com" + url
+        raw_img = (hit.get("imageUrl") or "").strip()
+        if raw_img.startswith("data:image/"):
+            raw_img = re.sub(r"\s+", "", raw_img)
         items.append(
             {
                 "id": hit.get("objectID") or url.rstrip("/").split("/")[-1],
@@ -68,7 +76,7 @@ def search_overleaf_cv_templates(
                 "description": hit.get("description") or "",
                 "url": url,
                 "pdfUrl": f"{url}.pdf" if url else "",
-                "imageUrl": hit.get("imageUrl") or "",
+                "imageUrl": raw_img,
                 "tags": [t.get("title") for t in hit.get("tags", []) if isinstance(t, dict) and t.get("title")],
                 "featured": bool(hit.get("featured")),
             }
@@ -147,3 +155,38 @@ def import_overleaf_template(url: str, cls_library_dir: Path) -> dict[str, Any]:
         "githubUrl": github_url,
         "files": files,
     }
+
+
+def fetch_overleaf_preview_pdf(pdf_url: str) -> bytes:
+    """Safely fetch and cache a public Overleaf template preview PDF."""
+    clean_url = validate_outbound_url(
+        (pdf_url or "").strip(),
+        allow_local=False,
+        allowed_hosts={"www.overleaf.com", "overleaf.com"},
+    )
+    parsed = urllib.parse.urlparse(clean_url)
+    if not parsed.path.startswith("/latex/templates/") or not parsed.path.endswith(".pdf"):
+        raise ValueError("Invalid template PDF URL.")
+
+    with _PDF_CACHE_LOCK:
+        cached = _PDF_PREVIEW_CACHE.get(clean_url)
+        if cached:
+            _PDF_PREVIEW_CACHE.move_to_end(clean_url)
+            return cached
+
+    resp = requests.get(clean_url, headers=HEADERS, timeout=20, allow_redirects=False)
+    if 300 <= resp.status_code < 400 and resp.headers.get("Location"):
+        redir = urllib.parse.urljoin(clean_url, resp.headers["Location"])
+        validate_outbound_url(redir, allow_local=False, allowed_hosts={"www.overleaf.com", "overleaf.com"})
+        resp = requests.get(redir, headers=HEADERS, timeout=20, allow_redirects=False)
+    resp.raise_for_status()
+    raw = resp.content
+    if len(raw) > 8 * 1024 * 1024 or not raw.startswith(b"%PDF"):
+        raise ValueError("Remote resource is not a valid preview PDF.")
+
+    with _PDF_CACHE_LOCK:
+        _PDF_PREVIEW_CACHE[clean_url] = raw
+        _PDF_PREVIEW_CACHE.move_to_end(clean_url)
+        while len(_PDF_PREVIEW_CACHE) > 80:
+            _PDF_PREVIEW_CACHE.popitem(last=False)
+    return raw

@@ -32,7 +32,7 @@ import {
   initTemplatesGallery,
   renderCuratedTemplates,
   renderLandingTemplateCards,
-} from "./templatesGallery.js";
+} from "./templatesGallery.js?v=7";
 
 function showTopView(viewName) {
   const isLanding = viewName === "landing";

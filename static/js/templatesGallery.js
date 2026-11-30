@@ -10,6 +10,66 @@ let previewedTemplate = null;
 const TINTS = ["blush", "sage", "lavender"];
 
 const isSafeHttpUrl = (val) => typeof val === "string" && /^https?:\/\//i.test(val.trim());
+const isSafeImageUrl = (val) => {
+  if (typeof val !== "string") return false;
+  const trimmed = val.trim().replace(/\s+/g, "");
+  return /^https?:\/\//i.test(trimmed) || /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+};
+
+// Bounded async queue (max 3 concurrent) for upgrading community thumbnails to crisp PDF.js canvases
+const thumbQueue = [];
+let activeThumbWorkers = 0;
+let thumbObserver = null;
+
+function enqueuePdfThumbUpgrade(thumbEl, pdfUrl) {
+  if (!thumbEl || !pdfUrl) return;
+  const runJob = () => {
+    if (!thumbEl.isConnected) return;
+    activeThumbWorkers += 1;
+    const canvas = document.createElement("canvas");
+    renderThumbnailCanvas(pdfUrl, canvas)
+      .then((ok) => {
+        if (ok && thumbEl.isConnected) {
+          thumbEl.textContent = "";
+          thumbEl.appendChild(canvas);
+        }
+      })
+      .finally(() => {
+        activeThumbWorkers -= 1;
+        if (thumbQueue.length) {
+          const next = thumbQueue.shift();
+          next();
+        }
+      });
+  };
+  const schedule = () => {
+    if (activeThumbWorkers < 3) runJob();
+    else thumbQueue.push(runJob);
+  };
+  if ("IntersectionObserver" in window) {
+    if (!thumbObserver) {
+      thumbObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              thumbObserver.unobserve(entry.target);
+              const fn = entry.target._rfolioStartThumb;
+              if (fn) {
+                delete entry.target._rfolioStartThumb;
+                fn();
+              }
+            }
+          }
+        },
+        { rootMargin: "200px" }
+      );
+    }
+    thumbEl._rfolioStartThumb = schedule;
+    thumbObserver.observe(thumbEl);
+  } else {
+    schedule();
+  }
+}
 
 function buildThumbNode(t, tint) {
   const wrap = document.createElement("div");
@@ -18,9 +78,9 @@ function buildThumbNode(t, tint) {
     const canvas = document.createElement("canvas");
     wrap.appendChild(canvas);
     renderThumbnailCanvas(`/api/templates/${encodeURIComponent(t.slug)}/pdf`, canvas);
-  } else if (isSafeHttpUrl(t.previewImage)) {
+  } else if (isSafeImageUrl(t.previewImage)) {
     const img = document.createElement("img");
-    img.src = t.previewImage;
+    img.src = t.previewImage.trim().replace(/\s+/g, "");
     img.alt = t.name || "Resume template";
     wrap.appendChild(img);
   } else {
@@ -161,16 +221,20 @@ async function searchCommunity(page = 0, onSelectProject) {
 
       const thumb = document.createElement("div");
       thumb.className = `tpl-thumb ${tint}`;
-      if (isSafeHttpUrl(item.imageUrl)) {
+      if (isSafeImageUrl(item.imageUrl)) {
         const img = document.createElement("img");
-        img.src = item.imageUrl;
+        img.src = item.imageUrl.trim().replace(/\s+/g, "");
         img.alt = item.title || "Resume template";
+        img.loading = "lazy";
         thumb.appendChild(img);
       } else {
         const ph = document.createElement("span");
         ph.className = "muted-sm";
         ph.textContent = "LaTeX CV";
         thumb.appendChild(ph);
+      }
+      if (isSafeHttpUrl(item.pdfUrl)) {
+        enqueuePdfThumbUpgrade(thumb, `/api/overleaf/pdf?url=${encodeURIComponent(item.pdfUrl)}`);
       }
 
       const info = document.createElement("div");
@@ -185,13 +249,18 @@ async function searchCommunity(page = 0, onSelectProject) {
       const actions = document.createElement("div");
       actions.className = "tpl-actions";
       if (isSafeHttpUrl(item.pdfUrl)) {
-        const prevLink = document.createElement("a");
-        prevLink.className = "btn-outline btn-xs";
-        prevLink.href = item.pdfUrl;
-        prevLink.target = "_blank";
-        prevLink.rel = "noopener noreferrer";
-        prevLink.textContent = "Preview";
-        actions.appendChild(prevLink);
+        const prevBtn = document.createElement("button");
+        prevBtn.className = "btn-outline btn-xs";
+        prevBtn.type = "button";
+        prevBtn.textContent = "Preview";
+        prevBtn.addEventListener("click", () => {
+          previewedTemplate = { kind: "online", item };
+          $("tplPreviewTitle").textContent = item.title || "Resume Template";
+          $("tplPreviewMeta").textContent = `By ${item.author || "Contributor"} · Community LaTeX CV`;
+          $("tplPreviewFrame").src = `/api/overleaf/pdf?url=${encodeURIComponent(item.pdfUrl)}`;
+          $("tplPreviewModal").classList.add("open");
+        });
+        actions.appendChild(prevBtn);
       }
       const importBtn = document.createElement("button");
       importBtn.className = "btn-ink btn-xs";
@@ -279,6 +348,24 @@ export function initTemplatesGallery(onSelectProject) {
   $("btnApplyPreviewedTpl").addEventListener("click", async () => {
     if (previewedTemplate?.kind === "curated") {
       await applyCuratedTemplate(previewedTemplate.template, onSelectProject);
+    } else if (previewedTemplate?.kind === "online") {
+      const btn = $("btnApplyPreviewedTpl");
+      btn.disabled = true;
+      btn.textContent = "Importing...";
+      try {
+        const res = await api("/api/overleaf/import", {
+          method: "POST",
+          body: JSON.stringify({ url: previewedTemplate.item.url }),
+        });
+        $("tplPreviewModal").classList.remove("open");
+        await onSelectProject(res.project.id, res.compile);
+        toast(`Imported ${res.project.name}`, "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Use This Template";
+      }
     }
   });
 }

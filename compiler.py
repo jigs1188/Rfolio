@@ -182,9 +182,56 @@ def lookup_synctex(
     return text_hit or synctex_hit
 
 
+def _guard_missing_images(tex_source: str, available_files: set[str]) -> str:
+    """Replace references to unbundled local images during temporary compile so community templates don't crash."""
+    lower_set = {f.lower() for f in available_files} | {Path(f).name.lower() for f in available_files}
+
+    def _repl(match: re.Match[str]) -> str:
+        target = match.group(1).strip()
+        base = Path(target).name.lower()
+        candidates = {target.lower(), base}
+        if "." not in base:
+            candidates.update(f"{base}{ext}" for ext in (".png", ".jpg", ".jpeg", ".pdf", ".eps"))
+        if any(c in lower_set for c in candidates):
+            return match.group(0)
+        return r"\fbox{\rule{1.4cm}{0pt}\rule{0pt}{1.4cm}}"
+
+    out_lines = []
+    for line in tex_source.splitlines(keepends=True):
+        if not line.lstrip().startswith("%") and "\\includegraphics" in line:
+            out_lines.append(re.sub(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", _repl, line))
+        else:
+            out_lines.append(line)
+    return "".join(out_lines)
+
+
+_SAFE_GRAPHICS_SHIM = (
+    "\n% [rfolio-safe-graphics] gracefully handle unbundled template images\n"
+    "\\makeatletter\n"
+    "\\AtBeginDocument{%\n"
+    "  \\@ifundefined{includegraphics}{}{%\n"
+    "    \\let\\rfolioOrigIncludegraphics\\includegraphics\n"
+    "    \\renewcommand{\\includegraphics}[2][]{%\n"
+    "      \\IfFileExists{#2}{\\rfolioOrigIncludegraphics[#1]{#2}}{%\n"
+    "        \\IfFileExists{#2.png}{\\rfolioOrigIncludegraphics[#1]{#2.png}}{%\n"
+    "          \\IfFileExists{#2.jpg}{\\rfolioOrigIncludegraphics[#1]{#2.jpg}}{%\n"
+    "            \\IfFileExists{#2.pdf}{\\rfolioOrigIncludegraphics[#1]{#2.pdf}}{%\n"
+    "              \\phantom{\\rule{1em}{1em}}%\n"
+    "            }%\n"
+    "          }%\n"
+    "        }%\n"
+    "      }%\n"
+    "    }%\n"
+    "  }%\n"
+    "}\n"
+    "\\makeatother\n"
+)
+
+
 def _apply_xetex_compat_shim(tex_source: str) -> str:
-    """Guard pdfTeX-only primitives (like glyphtounicode/pdfx) when compiling with Tectonic/XeTeX."""
+    """Guard pdfTeX-only primitives and missing local images during temporary Tectonic compilation."""
     lines = []
+    injected_gfx = False
     for line in tex_source.splitlines(keepends=True):
         if re.match(r"^\s*\\input\{glyphtounicode\}|^\s*\\pdfgentounicode\s*=", line):
             lines.append("% [tectonic-compat] " + line)
@@ -192,6 +239,9 @@ def _apply_xetex_compat_shim(tex_source: str) -> str:
             # pdfx CreationDate breaks in Tectonic XeTeX; strip withhyper and load hyperref cleanly
             patched = re.sub(r",?\s*withhyper\s*", "", line)
             lines.append(patched + "\\usepackage[hidelinks]{hyperref}\n")
+        elif not injected_gfx and not line.lstrip().startswith("%") and "\\begin{document}" in line:
+            injected_gfx = True
+            lines.append(_SAFE_GRAPHICS_SHIM + line)
         else:
             lines.append(line)
     return "".join(lines)
@@ -278,6 +328,7 @@ def compile_project(
 
     with tempfile.TemporaryDirectory(prefix="ol_build_") as tmpdir:
         tmp = Path(tmpdir)
+        file_names = set(files.keys())
         for rel_path, content in files.items():
             try:
                 target = safe_rel_path(tmp, rel_path)
@@ -286,9 +337,11 @@ def compile_project(
             validate_latex_source(content, rel_path)
             target.parent.mkdir(parents=True, exist_ok=True)
             write_content = content
+            if rel_path.endswith(".tex"):
+                write_content = _guard_missing_images(write_content, file_names)
             # Tectonic runs XeTeX; guard pdfTeX-only primitives common in Overleaf resume templates
             if kind == "tectonic" and rel_path == main_file:
-                write_content = _apply_xetex_compat_shim(content)
+                write_content = _apply_xetex_compat_shim(write_content)
             target.write_text(write_content, encoding="utf-8")
 
         main_path = tmp / main_file

@@ -569,6 +569,15 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self._serve_static("index.html", extra_headers=hdrs, cache_control="no-store")
                     return
                 if path == "/":
+                    if "home" not in qs and "landing" not in qs:
+                        uid = self._get_session_uid()
+                        if uid and get_account(uid):
+                            self.send_response(HTTPStatus.FOUND)
+                            self.send_header("Location", "/studio")
+                            self.send_header("Cache-Control", "no-store")
+                            self.send_header("Content-Length", "0")
+                            self.end_headers()
+                            return
                     self._send_html(HTTPStatus.OK, seo_pages.render_homepage(base_url, _list_templates()))
                     return
                 if path == "/ai-resume-editor":
@@ -1015,6 +1024,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     {"role": "user", "text": "Analyze uploaded resume & ask clarifying questions."},
                     {"role": "assistant", "title": "Resume Analysis & Clarifying Questions", "text": analysis["summary"], "items": analysis.get("questions", [])},
                 )
+                save_project_record(_project_dir(pid))
                 self._send_json(HTTPStatus.OK, analysis)
                 return
 
@@ -1039,6 +1049,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     {"role": "user", "text": "Review resume and provide suggestions."},
                     {"role": "assistant", "title": "Resume Review & Suggestions", "text": review["summary"], "items": review.get("suggestions", [])},
                 )
+                save_project_record(_project_dir(pid))
                 self._send_json(HTTPStatus.OK, review)
                 return
 
@@ -1071,6 +1082,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                         {"role": "user", "text": str(body.get("instruction") or body.get("mode") or "edit")},
                         {"role": "assistant", "title": f"AI Note ({ai_res.get('modelUsed', '')})", "text": ai_res["summary"]},
                     )
+                    save_project_record(pdir)
                     self._send_json(
                         HTTPStatus.OK,
                         {

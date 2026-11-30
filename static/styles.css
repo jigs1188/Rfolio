@@ -234,6 +234,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .recent-item:hover { background: var(--stone); color: var(--ink); }
+.recent-item.active { background: var(--surface); border: 1px solid var(--border); color: var(--ink); font-weight: 600; }
 
 .sb-bottom { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); }
 .sync-promo-card {

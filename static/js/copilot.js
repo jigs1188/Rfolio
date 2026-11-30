@@ -1,7 +1,9 @@
 /** AI Copilot panel: context card, resume upload + Q&A, chat history & account context sync. */
 
 import { $, api, arrayBufferToBase64, state, toast } from "./api.js?v=5";
-import { applyCompileResult, selectFile } from "./editor.js?v=6";
+import { applyCompileResult, selectFile } from "./editor.js?v=8";
+
+let onSelectProjectHandler = null;
 
 function storageKey(pid) {
   return `resume_studio_chats_${pid}`;
@@ -45,25 +47,27 @@ export async function syncContextToAccount() {
   }
 }
 
-function renderRecentList(merged) {
+export function renderSidebarSessions() {
   const list = $("recentConversations");
-  list.innerHTML = "";
-  if (!merged.length) {
+  if (!list) return;
+  list.textContent = "";
+  const sessions = state.projects || [];
+  if (!sessions.length) {
     const empty = document.createElement("div");
     empty.className = "muted-sm";
     empty.style.padding = "4px 10px";
-    empty.textContent = "No chats yet";
+    empty.textContent = "No sessions yet";
     list.appendChild(empty);
     return;
   }
-  for (const conv of merged.slice(0, 6)) {
+  for (const proj of sessions.slice(0, 18)) {
     const item = document.createElement("div");
-    item.className = "recent-item";
-    item.textContent = conv.title || "Resume session";
+    const isActive = state.project && state.project.id === proj.id;
+    item.className = `recent-item${isActive ? " active" : ""}`;
+    item.textContent = proj.name || "Resume session";
+    item.title = `${proj.name} · Updated ${new Date((proj.updatedAt || Date.now() / 1000) * 1000).toLocaleString()}`;
     item.addEventListener("click", () => {
-      state.currentConvId = conv.id;
-      state.chatHistory = [...(conv.messages || [])];
-      renderChatFeed();
+      if (onSelectProjectHandler) onSelectProjectHandler(proj.id);
     });
     list.appendChild(item);
   }
@@ -76,8 +80,8 @@ export function loadProjectConversations() {
   const merged = savedLocal.length ? savedLocal : savedServer;
 
   const draft = JSON.parse(localStorage.getItem(draftKey(state.project.id)) || "null");
+  $("aiInstruction").value = draft?.instruction || "";
   if (draft) {
-    if (draft.instruction && !$("aiInstruction").value) $("aiInstruction").value = draft.instruction;
     if (draft.profileText && !$("profileInput").value) $("profileInput").value = draft.profileText;
     if (draft.jdText && !$("jdInput").value) $("jdInput").value = draft.jdText;
   }
@@ -88,11 +92,12 @@ export function loadProjectConversations() {
     state.chatHistory = [...merged[0].messages];
     renderChatFeed();
   } else {
+    state.currentConvId = String(Date.now());
     state.chatHistory = [];
     renderChatFeed();
   }
 
-  renderRecentList(merged);
+  renderSidebarSessions();
 }
 
 function persistCurrentConversation() {
@@ -105,7 +110,7 @@ function persistCurrentConversation() {
   state.currentConvId = entry.id;
   const next = [entry, ...saved.filter((c) => c.id !== entry.id)].slice(0, 12);
   localStorage.setItem(key, JSON.stringify(next));
-  renderRecentList(next);
+  renderSidebarSessions();
 }
 
 function renderChatFeed() {
@@ -358,7 +363,8 @@ function saveDraftLocal() {
   );
 }
 
-export function initCopilot() {
+export function initCopilot({ onSelectProject } = {}) {
+  onSelectProjectHandler = onSelectProject || null;
   $("btnUploadResume").addEventListener("click", () => $("resumeUploadInput").click());
   $("resumeUploadInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -411,9 +417,12 @@ export function initCopilot() {
   });
 
   $("btnNewChat").addEventListener("click", () => {
+    persistCurrentConversation();
     state.currentConvId = String(Date.now());
     state.chatHistory = [];
+    $("aiInstruction").value = "";
     renderChatFeed();
+    toast("New chat ready (previous chat kept in history)", "ok");
   });
 
   $("aiInstruction").addEventListener("input", saveDraftLocal);

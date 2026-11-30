@@ -13,6 +13,7 @@ let highlightClearTimer = null;
 
 export function setEditorViewMode(mode) {
   state.editorViewMode = mode;
+  localStorage.setItem("rfolio_last_edmode", mode);
   const split = $("workspaceSplit");
   split.classList.remove("mode-preview", "mode-code", "mode-split");
   split.classList.add(`mode-${mode}`);

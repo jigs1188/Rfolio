@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import html
+import io
 import re
 import threading
 import urllib.parse
+import zipfile
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
 import requests
 
-from security import validate_outbound_url
+from security import ALLOWED_SOURCE_EXTS, validate_latex_source, validate_outbound_url
 
 _PDF_PREVIEW_CACHE: OrderedDict[str, bytes] = OrderedDict()
 _PDF_CACHE_LOCK = threading.Lock()
@@ -101,6 +103,41 @@ def _find_matching_cls(doc_class: str, cls_library_dir: Path) -> dict[str, str]:
     return attached
 
 
+def _fetch_github_companion_files(github_url: str, existing_files: dict[str, str]) -> dict[str, str]:
+    """Safely fetch companion .cls/.sty/.bib/sub-.tex files from an Overleaf template's linked GitHub repo."""
+    m = re.match(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git|/|$)", (github_url or "").strip())
+    if not m:
+        return {}
+    owner, repo = m.group(1), m.group(2)
+    extra: dict[str, str] = {}
+    for branch in ("main", "master"):
+        zip_url = f"https://github.com/{owner}/{repo}/archive/refs/heads/{branch}.zip"
+        try:
+            validate_outbound_url(zip_url, allow_local=False, allowed_hosts={"github.com", "codeload.github.com"})
+            r = requests.get(zip_url, headers=HEADERS, timeout=15, allow_redirects=True)
+            if r.status_code != 200 or len(r.content) > 8 * 1024 * 1024:
+                continue
+            with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+                infos = [i for i in zf.infolist() if not i.is_dir()]
+                if len(infos) > 80:
+                    infos = infos[:80]
+                for info in infos:
+                    if info.file_size > 400_000:
+                        continue
+                    fname = Path(info.filename).name
+                    if not fname or fname in existing_files:
+                        continue
+                    if Path(fname).suffix.lower() in (".cls", ".sty", ".bib", ".bst", ".tex"):
+                        text = zf.read(info).decode("utf-8", errors="replace")
+                        validate_latex_source(text, fname)
+                        extra[fname] = text
+            if extra:
+                break
+        except Exception:
+            continue
+    return extra
+
+
 def import_overleaf_template(url: str, cls_library_dir: Path) -> dict[str, Any]:
     """Fetch a public Overleaf template page and extract its LaTeX source & metadata."""
     clean_url = validate_outbound_url(url.strip(), allow_local=False, allowed_hosts={"www.overleaf.com", "overleaf.com"})
@@ -140,9 +177,13 @@ def import_overleaf_template(url: str, cls_library_dir: Path) -> dict[str, Any]:
     files: dict[str, str] = {main_file: tex_source}
     files.update(_find_matching_cls(doc_class, cls_library_dir))
 
-    # Extract external repo links (e.g., GitHub) for reference if custom .cls is missing
+    # Extract external repo links (e.g., GitHub) to resolve companion .cls/.sty files cleanly
     gh_m = re.search(r'href="(https://github\.com/[^"]+)"', raw)
     github_url = gh_m.group(1) if gh_m else ""
+    if github_url:
+        companions = _fetch_github_companion_files(github_url, files)
+        for fname, content in companions.items():
+            files.setdefault(fname, content)
 
     return {
         "name": title,

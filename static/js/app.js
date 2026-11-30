@@ -13,9 +13,10 @@ import {
 import {
   initCopilot,
   loadProjectConversations,
+  renderSidebarSessions,
   syncContextToAccount,
   updateContextSummary,
-} from "./copilot.js?v=6";
+} from "./copilot.js?v=8";
 import {
   applyCompileResult,
   compileNow,
@@ -26,7 +27,7 @@ import {
   setEditorViewMode,
   setSaveState,
   undoEditor,
-} from "./editor.js?v=6";
+} from "./editor.js?v=8";
 import { initPdfControls, renderPdfFromUrl } from "./pdfViewer.js?v=2";
 import {
   initTemplatesGallery,
@@ -45,6 +46,7 @@ function showTopView(viewName) {
 }
 
 function switchWorkspacePanel(panelName) {
+  localStorage.setItem("rfolio_last_panel", panelName);
   document.querySelectorAll(".sb-item[data-panel]").forEach((b) => {
     b.classList.toggle("active", b.dataset.panel === panelName);
   });
@@ -135,6 +137,7 @@ async function refreshProjects() {
   const pdata = await api("/api/projects");
   state.projects = pdata.projects || [];
   renderProjectSelect();
+  renderSidebarSessions();
 }
 
 async function selectAndOpenProject(pid, preCompileRes = null) {
@@ -144,6 +147,7 @@ async function selectAndOpenProject(pid, preCompileRes = null) {
 }
 
 async function loadProject(pid, preCompileRes = null) {
+  localStorage.setItem("rfolio_active_project", pid);
   await refreshProjects();
   const data = await api(`/api/projects/${pid}`);
   state.project = data.project;
@@ -395,7 +399,7 @@ function bindEvents() {
   });
   $("btnBackLanding").addEventListener("click", () => {
     if (window.location.pathname.startsWith("/studio")) {
-      window.location.href = "/";
+      window.location.href = "/?home=1";
       return;
     }
     showTopView("landing");
@@ -671,7 +675,7 @@ window.rfolioRecoverWorkspace = recoverWorkspaceSession;
 async function boot() {
   initEditor();
   initPdfControls({ onSyncTexJump: jumpToLine });
-  initCopilot();
+  initCopilot({ onSelectProject: selectAndOpenProject });
   initTemplatesGallery(selectAndOpenProject);
   bindEvents();
 
@@ -690,6 +694,7 @@ async function boot() {
   state.templates = tdata.templates || [];
   renderLandingTemplateCards(selectAndOpenProject);
   state.projects = pdata.projects || [];
+  renderSidebarSessions();
 
   const params = new URLSearchParams(window.location.search);
   const reqTemplate = params.get("template");
@@ -708,6 +713,7 @@ async function boot() {
       await loadProject(created.project.id);
       if (created.compile) applyCompileResult(created.compile);
       toast(`Started template: ${created.project.name}`, "ok");
+      if (inStudioRoute) window.history.replaceState({}, "", "/studio");
     } catch (err) {
       toast(err.message, "err");
     }
@@ -721,6 +727,7 @@ async function boot() {
       await refreshProjects();
       await selectAndOpenProject(imported.project.id, imported.compile);
       toast(`Imported ${imported.project.name}`, "ok");
+      if (inStudioRoute) window.history.replaceState({}, "", "/studio");
     } catch (err) {
       toast(err.message, "err");
     }
@@ -728,7 +735,9 @@ async function boot() {
 
   if (!state.project) {
     if (state.projects.length) {
-      await loadProject(state.projects[0].id);
+      const lastPid = localStorage.getItem("rfolio_active_project");
+      const targetProj = state.projects.find((p) => p.id === lastPid) || state.projects[0];
+      await loadProject(targetProj.id);
     } else if (state.templates.length) {
       const created = await api("/api/projects", {
         method: "POST",
@@ -738,7 +747,12 @@ async function boot() {
     }
   }
 
-  if (inStudioRoute || reqTemplate || reqImportUrl || reqAction || reqPanel) {
+  const savedEdMode = localStorage.getItem("rfolio_last_edmode");
+  if (savedEdMode && ["preview", "code", "split"].includes(savedEdMode)) {
+    setEditorViewMode(savedEdMode);
+  }
+
+  if (inStudioRoute || reqTemplate || reqImportUrl || reqAction || reqPanel || state.user) {
     showTopView("workspace");
     if (reqPanel === "templates") {
       switchWorkspacePanel("templates");
@@ -748,6 +762,11 @@ async function boot() {
       if (upBtn) {
         upBtn.focus();
         toast("Click 'Upload Resume' in AI Copilot to parse your PDF, DOCX, TXT, or TEX file.", "ok");
+      }
+    } else if (!reqTemplate && !reqImportUrl) {
+      const lastPanel = localStorage.getItem("rfolio_last_panel");
+      if (lastPanel && ["editor", "templates", "resumes"].includes(lastPanel)) {
+        switchWorkspacePanel(lastPanel);
       }
     }
   } else {

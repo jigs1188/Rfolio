@@ -54,6 +54,13 @@ from security import (
 )
 import seo_data
 import seo_pages
+from storage import (
+    delete_project_record,
+    hydrate_project_to_disk,
+    is_db_enabled,
+    list_owner_projects_meta,
+    save_project_record,
+)
 
 ROOT = Path(__file__).resolve().parent
 ANALYTICS_COUNTS: dict[str, int] = {}
@@ -87,6 +94,8 @@ def _project_dir(project_id: str) -> Path:
 def _read_project(project_id: str) -> dict[str, Any]:
     pdir = _project_dir(project_id)
     meta_path = pdir / "project.json"
+    if not meta_path.is_file():
+        hydrate_project_to_disk(project_id, WORKSPACES_DIR)
     if not meta_path.is_file():
         raise FileNotFoundError(f"Project '{project_id}' not found")
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -195,6 +204,7 @@ def _create_project(
     (pdir / "project.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     _write_project_files(pdir, files)
     _push_snapshot(pdir, "Initial template created", files)
+    save_project_record(pdir)
     return _read_project(pid)
 
 
@@ -400,6 +410,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     {
                         "ok": True,
                         "compilerAvailable": bool(binary),
+                        "dbPersistent": is_db_enabled(),
                         "envKeys": {
                             "openai": bool(os.environ.get("OPENAI_API_KEY")),
                             "nvidia": bool(get_nvidia_key_pool()),
@@ -445,14 +456,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             if path == "/api/projects":
                 uid, ws_id, _actor, set_ws_cookie = self._ensure_actor()
                 client_ip = self._client_ip()
+                seen_ids: set[str] = set()
                 projects = []
+                for meta in list_owner_projects_meta(uid, ws_id):
+                    seen_ids.add(meta["id"])
+                    projects.append(_sanitize_project_payload(meta))
                 for pdir in sorted(WORKSPACES_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
                     if pdir.is_dir() and (pdir / "project.json").is_file():
                         meta = json.loads((pdir / "project.json").read_text(encoding="utf-8"))
-                        if not can_access_project(meta, uid, ws_id, client_ip):
+                        if meta.get("id") in seen_ids or not can_access_project(meta, uid, ws_id, client_ip):
                             continue
                         meta["hasPdf"] = (pdir / "build" / "main.pdf").is_file()
                         projects.append(_sanitize_project_payload(meta))
+                projects.sort(key=lambda x: int(x.get("updatedAt") or 0), reverse=True)
                 hdrs = {"Set-Cookie": set_ws_cookie} if set_ws_cookie else None
                 self._send_json(HTTPStatus.OK, {"projects": projects}, hdrs)
                 return
@@ -466,9 +482,13 @@ class StudioHandler(BaseHTTPRequestHandler):
             m_pdf = re.match(r"^/api/projects/([a-zA-Z0-9_-]+)/pdf$", path)
             if m_pdf:
                 pid = m_pdf.group(1)
-                self._require_project_access(pid)
+                proj = self._require_project_access(pid)
                 pdir = _project_dir(pid)
                 pdf_path = pdir / "build" / "main.pdf"
+                if not pdf_path.is_file():
+                    comp = compile_project(proj["files"], proj["mainFile"], pdf_path)
+                    if comp.get("success") and pdf_path.is_file():
+                        save_project_record(pdir)
                 if not pdf_path.is_file():
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "No compiled PDF yet"})
                     return
@@ -752,6 +772,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 )
                 pdir = _project_dir(proj["id"])
                 compile_res = compile_project(proj["files"], proj["mainFile"], pdir / "build" / "main.pdf")
+                save_project_record(pdir)
                 proj = _read_project(proj["id"])
                 hdrs = {"Set-Cookie": set_ws_cookie} if set_ws_cookie else None
                 self._send_json(
@@ -797,6 +818,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                         compile_res = {"success": True, "engine": "cached", "durationMs": 0, "log": "", "errors": []}
                     else:
                         compile_res = compile_project(proj["files"], proj["mainFile"], pdir / "build" / "main.pdf")
+                    save_project_record(pdir)
                     self._send_json(HTTPStatus.OK, {"project": _sanitize_project_payload(_read_project(proj["id"])), "compile": compile_res}, hdrs)
                     return
 
@@ -821,6 +843,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     (pdir / "project.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
                 proj = _read_project(pid)
                 res = compile_project(proj["files"], proj["mainFile"], pdir / "build" / "main.pdf")
+                save_project_record(pdir)
                 res["pdfUrl"] = f"/api/projects/{pid}/pdf?t={int(time.time() * 1000)}" if res["success"] else ""
                 self._send_json(HTTPStatus.OK, res)
                 return
@@ -880,6 +903,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     return
                 _push_snapshot(pdir, "Uploaded file(s)", proj["files"])
                 _write_project_files(pdir, files)
+                save_project_record(pdir)
                 self._send_json(HTTPStatus.OK, {"project": _sanitize_project_payload(_read_project(pid))})
                 return
 
@@ -897,6 +921,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 _push_snapshot(pdir, f"Before revert to {snap_id}", current["files"])
                 _write_project_files(pdir, match["files"])
                 res = compile_project(match["files"], current["mainFile"], pdir / "build" / "main.pdf")
+                save_project_record(pdir)
                 self._send_json(HTTPStatus.OK, {"project": _sanitize_project_payload(_read_project(pid)), "compile": res})
                 return
 
@@ -1071,6 +1096,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                             pass
                     if compile_res["success"]:
                         compile_res["pdfUrl"] = f"/api/projects/{pid}/pdf?t={int(time.time() * 1000)}"
+                save_project_record(pdir)
 
                 self._send_json(
                     HTTPStatus.OK,
@@ -1141,6 +1167,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 if body.get("snapshotReason"):
                     _push_snapshot(pdir, str(body["snapshotReason"]), proj["files"])
                 _write_project_files(pdir, body["files"])
+            save_project_record(pdir)
             self._send_json(HTTPStatus.OK, {"project": _sanitize_project_payload(_read_project(pid))})
         except PermissionError as exc:
             self._send_json(HTTPStatus.FORBIDDEN, {"error": safe_error_message(exc)})
@@ -1167,6 +1194,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             pdir = _project_dir(pid)
             if pdir.is_dir():
                 shutil.rmtree(pdir)
+            delete_project_record(pid)
             self._send_json(HTTPStatus.OK, {"deleted": True})
         except PermissionError as exc:
             self._send_json(HTTPStatus.FORBIDDEN, {"error": safe_error_message(exc)})

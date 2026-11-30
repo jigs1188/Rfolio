@@ -12,6 +12,8 @@ from typing import Any
 
 import requests
 
+from storage import is_db_enabled, load_account_record, save_account_record
+
 ACCOUNTS_DIR = Path(__file__).resolve().parent / "accounts"
 ACCOUNTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -89,6 +91,8 @@ def upsert_account(
             existing = json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             existing = {}
+    elif is_db_enabled():
+        existing = load_account_record(uid) or {}
 
     now = int(time.time())
     account = {
@@ -105,6 +109,7 @@ def upsert_account(
         },
     }
     path.write_text(json.dumps(account, indent=2), encoding="utf-8")
+    save_account_record(account)
     return account
 
 
@@ -113,7 +118,10 @@ def get_account(uid: str) -> dict[str, Any] | None:
         return None
     path = _account_path(uid)
     if not path.is_file():
-        return None
+        acc = load_account_record(uid)
+        if acc:
+            path.write_text(json.dumps(acc, indent=2), encoding="utf-8")
+        return acc
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
@@ -131,4 +139,5 @@ def save_account_context(uid: str, context: dict[str, Any]) -> dict[str, Any]:
     }
     acc["updatedAt"] = int(time.time())
     _account_path(uid).write_text(json.dumps(acc, indent=2), encoding="utf-8")
+    save_account_record(acc)
     return acc

@@ -11,6 +11,8 @@ services:
         value: 0.0.0.0
       - key: RFOLIO_SESSION_SECRET
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: NVIDIA_API_KEY
         sync: false
       - key: NVIDIA_API_KEY_2
